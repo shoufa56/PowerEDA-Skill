@@ -26,7 +26,7 @@ function parseArgs(argv) {
 }
 
 function usage() {
-  console.log(`PowerEDA-Skill CLI v0.4.0
+  console.log(`PowerEDA-Skill CLI v0.5.0
 
 Usage:
   node bin/powereda.js detect
@@ -34,7 +34,7 @@ Usage:
   node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless | --live-ui]
   node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d]
   node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>]
-  node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui]
+  node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d]
   node bin/powereda.js help
 `);
 }
@@ -179,7 +179,10 @@ async function main() {
       manifest,
       newSpec,
       outDir,
-      headless: Boolean(flags.headless),
+      headless: flags['live-ui'] ? false : Boolean(flags.headless),
+      liveUi: Boolean(flags['live-ui']),
+      keepOpen: Boolean(flags['keep-open'] || flags['live-ui']),
+      open3d: Boolean(flags['preview-3d']),
     });
     process.stdout.write(renderEcoMarkdown(eco));
     console.log('\nECO Report JSON:', eco.ecoJsonPath);
