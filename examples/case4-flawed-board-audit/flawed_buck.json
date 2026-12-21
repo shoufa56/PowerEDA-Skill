@@ -1,0 +1,36 @@
+{
+  "description": "刻意埋入 6 类典型电源工程硬伤的隐患 Buck 板（用于对比验证 PowerEDA 专项审查引擎的精准拦截能力）",
+  "spec": {
+    "topology": "buck",
+    "vinMin": 10.5,
+    "vinNom": 12,
+    "vinMax": 15,
+    "vout": 5.0,
+    "iout": 2.5,
+    "fswKHz": 400,
+    "vref": 0.596,
+    "vRippleMaxMv": 50,
+    "taMaxC": 50,
+    "icAbsMaxV": 28,
+    "copperOz": 1
+  },
+  "parts": [
+    { "ref": "U1", "role": "同步Buck主控", "supplierId": "C311983", "name": "TPS54302DDCR", "footprint": "SOT-23-6" },
+    { "ref": "L1", "role": "功率电感(刻意选小饱和电流)", "category": "inductor", "supplierId": "C9900011223", "name": "FakeCommunityInductor", "footprint": "", "ratings": { "inductanceUH": 15, "iSatA": 2.1, "iRmsA": 1.6 } },
+    { "ref": "C1", "role": "输入滤波电容(耐压不足)", "category": "capacitor", "supplierId": "C19702", "name": "CL10A106KP8NNNC", "footprint": "C0603", "ratings": { "capUF": 10, "voltageV": 16, "dielectric": "X5R", "pkg": "0603", "type": "MLCC" } },
+    { "ref": "C4", "role": "输出滤波电容", "category": "capacitor", "supplierId": "C159801", "name": "CL10A226MQ8NRNE", "footprint": "C0603", "ratings": { "capUF": 22, "voltageV": 6.3, "dielectric": "X5R", "pkg": "0603", "type": "MLCC" } }
+  ],
+  "pcbMetrics": {
+    "hasSolidBottomGndPour": false,
+    "bottomNonGndSegments": 12,
+    "thermalViasPlaced": 0,
+    "gndStitchVias": 2,
+    "minSwToFbMil": 10,
+    "hotLoopDistanceMil": 420,
+    "powerTrunkWidthByNet": {
+      "VIN": 10,
+      "SW": 12,
+      "VOUT": 12
+    }
+  }
+}

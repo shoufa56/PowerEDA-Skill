@@ -7,6 +7,8 @@ const { calculatePowerDesign, renderCalculationMarkdown } = require('../lib/calc
 const { EdaClient } = require('../lib/eda/client');
 const { generatePowerSchematic } = require('../lib/schematic/builder');
 const { routePowerPcb } = require('../lib/pcb/pipeline');
+const { auditPowerDesign, renderAuditMarkdown } = require('../lib/audit/auditor');
+const { revisePowerProject, renderEcoMarkdown } = require('../lib/revise/reviser');
 
 function parseArgs(argv) {
   const cmd = argv[2];
@@ -24,18 +26,16 @@ function parseArgs(argv) {
 }
 
 function usage() {
-  console.log(`PowerEDA-Skill CLI v0.2.0
+  console.log(`PowerEDA-Skill CLI v0.4.0
 
 Usage:
   node bin/powereda.js detect
   node bin/powereda.js calc     --spec <spec.json> [--out <calc.json>] [--md <calc.md>]
   node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless]
   node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless]
+  node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>]
+  node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless]
   node bin/powereda.js help
-
-Upcoming commands (M4):
-  audit      Power margin, overvoltage, thermal & EMI audit on .eprj3
-  revise     Incremental ECO revision with locked constraints & re-verification
 `);
 }
 
@@ -91,7 +91,6 @@ async function main() {
       wireErrors: v.wireErrors,
       overlapCount: v.overlapCount,
       drcErrorCount: v.drcErrorCount,
-      drcWarningCount: v.drcWarningCount,
       outOfSheetCount: v.outOfSheetCount,
       nets: v.nets,
     }, null, 2));
@@ -111,9 +110,75 @@ async function main() {
       routingEngine: report.routingEngine,
       placedComponentCount: report.placedComponentCount,
       routingMetrics: report.routingMetrics,
-      edaVerification: report.edaVerification,
+      edaVerification: {
+        createdLines: report.edaVerification.createdLines,
+        createdVias: report.edaVerification.createdVias,
+        pouredRegionCount: report.edaVerification.pouredRegionCount,
+        ratlinesTotal: report.edaVerification.ratlinesTotal,
+        drcCount: report.edaVerification.drcCount,
+        drcSummary: report.edaVerification.drcSummary,
+      },
       pcbReportPath: report.pcbReportPath,
     }, null, 2));
+    return;
+  }
+  if (cmd === 'audit') {
+    let auditInput;
+    let title = 'PowerEDA 电源专项审查报告';
+    if (flags.fixture) {
+      const fx = JSON.parse(fs.readFileSync(flags.fixture, 'utf8'));
+      auditInput = fx;
+      title = `PowerEDA 电源专项审查报告（隐患板对照）`;
+    } else if (flags.manifest) {
+      const m = JSON.parse(fs.readFileSync(flags.manifest, 'utf8'));
+      const defaultPcb = path.join(path.dirname(path.resolve(flags.manifest)), `${m.projectName}_pcb_report.json`);
+      const pcbPath = flags['pcb-report'] || (fs.existsSync(defaultPcb) ? defaultPcb : null);
+      const pcbRep = pcbPath ? JSON.parse(fs.readFileSync(pcbPath, 'utf8')) : null;
+      auditInput = {
+        spec: m.calc.spec,
+        calc: m.calc,
+        parts: m.parts,
+        pcbMetrics: pcbRep?.routingMetrics || null,
+        eprj3Path: m.eprj3Path,
+        edaVerification: pcbRep?.edaVerification || null,
+      };
+      title = `PowerEDA 电源专项审查报告 — ${m.projectName}`;
+    } else if (flags.eprj3 && flags.spec) {
+      const spec = JSON.parse(fs.readFileSync(flags.spec, 'utf8'));
+      auditInput = { spec, eprj3Path: flags.eprj3 };
+      title = `PowerEDA 独立工程审查报告 — ${path.basename(flags.eprj3)}`;
+    } else {
+      throw new Error('audit requires --manifest <file>, --fixture <file>, or --eprj3 <path> --spec <file>');
+    }
+
+    const report = auditPowerDesign(auditInput);
+    const md = renderAuditMarkdown(report, title);
+    if (flags.out) {
+      fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+      fs.writeFileSync(flags.out, JSON.stringify(report, null, 2), 'utf8');
+    }
+    if (flags.md) {
+      fs.mkdirSync(path.dirname(path.resolve(flags.md)), { recursive: true });
+      fs.writeFileSync(flags.md, md, 'utf8');
+    }
+    if (!flags.quiet) process.stdout.write(md);
+    return;
+  }
+  if (cmd === 'revise') {
+    if (!flags.manifest || !flags['new-spec']) {
+      throw new Error('revise requires --manifest <manifest.json> and --new-spec <spec_eco.json>');
+    }
+    const manifest = JSON.parse(fs.readFileSync(flags.manifest, 'utf8'));
+    const newSpec = JSON.parse(fs.readFileSync(flags['new-spec'], 'utf8'));
+    const outDir = flags['out-dir'] ? path.resolve(flags['out-dir']) : path.dirname(path.resolve(flags.manifest));
+    const eco = await revisePowerProject({
+      manifest,
+      newSpec,
+      outDir,
+      headless: Boolean(flags.headless),
+    });
+    process.stdout.write(renderEcoMarkdown(eco));
+    console.log('\nECO Report JSON:', eco.ecoJsonPath);
     return;
   }
   throw new Error(`Unknown command: ${cmd}`);

@@ -1,0 +1,15 @@
+{
+  "name": "Case1_Buck_12V_to_5V_3A_ECO",
+  "topology": "buck",
+  "vinMin": 10.5,
+  "vinNom": 12,
+  "vinMax": 15,
+  "vout": 5.0,
+  "iout": 3.0,
+  "fswKHz": 400,
+  "vref": 0.596,
+  "vRippleMaxMv": 50,
+  "taMaxC": 50,
+  "icAbsMaxV": 28,
+  "copperOz": 1
+}
