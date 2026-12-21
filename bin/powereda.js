@@ -4,6 +4,8 @@
 const fs = require('fs');
 const path = require('path');
 const { calculatePowerDesign, renderCalculationMarkdown } = require('../lib/calc');
+const { EdaClient } = require('../lib/eda/client');
+const { generatePowerSchematic } = require('../lib/schematic/builder');
 
 function parseArgs(argv) {
   const cmd = argv[2];
@@ -21,14 +23,15 @@ function parseArgs(argv) {
 }
 
 function usage() {
-  console.log(`PowerEDA-Skill CLI v0.1.0
+  console.log(`PowerEDA-Skill CLI v0.2.0
 
 Usage:
-  node bin/powereda.js calc --spec <spec.json> [--out <report.json>] [--md <report.md>]
+  node bin/powereda.js detect
+  node bin/powereda.js calc     --spec <spec.json> [--out <calc.json>] [--md <calc.md>]
+  node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless]
   node bin/powereda.js help
 
-Upcoming commands (M2-M4):
-  generate   Select verified LCSC parts & build schematic (.eprj3)
+Upcoming commands (M3-M4):
   route      Custom power-aware PCB placement & routing (NO autoRouting)
   audit      Power margin, overvoltage, thermal & EMI audit on .eprj3
   revise     Incremental ECO revision with locked constraints & re-verification
@@ -41,11 +44,13 @@ async function main() {
     usage();
     process.exit(0);
   }
+  if (cmd === 'detect') {
+    const client = new EdaClient();
+    console.log(JSON.stringify(client.detect(), null, 2));
+    return;
+  }
   if (cmd === 'calc') {
-    if (!flags.spec) {
-      console.error('Error: --spec <spec.json> is required');
-      process.exit(1);
-    }
+    if (!flags.spec) throw new Error('--spec <spec.json> is required');
     const spec = JSON.parse(fs.readFileSync(flags.spec, 'utf8'));
     const result = calculatePowerDesign(spec);
     const md = renderCalculationMarkdown(result);
@@ -60,9 +65,38 @@ async function main() {
     if (!flags.quiet) process.stdout.write(md);
     return;
   }
-  console.error(`Unknown command: ${cmd}`);
-  usage();
-  process.exit(1);
+  if (cmd === 'generate') {
+    if (!flags.spec) throw new Error('--spec <spec.json> is required');
+    const spec = JSON.parse(fs.readFileSync(flags.spec, 'utf8'));
+    const calc = calculatePowerDesign(spec);
+    const stamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 12);
+    const projectName = flags.name || `${spec.name || 'PowerEDA'}-${stamp}`;
+    const outDir = flags['out-dir'] ? path.resolve(flags['out-dir']) : undefined;
+    const manifest = await generatePowerSchematic({
+      calc,
+      projectName,
+      outDir,
+      headless: Boolean(flags.headless),
+    });
+    const v = manifest.schematicVerification;
+    console.log(JSON.stringify({
+      projectName: manifest.projectName,
+      eprj3Path: manifest.eprj3Path,
+      manifestPath: manifest.manifestPath,
+      bomCsv: manifest.bomFiles.csvPath,
+      bomMd: manifest.bomFiles.mdPath,
+      partCount: manifest.parts.length,
+      wiredCount: v.wiredCount,
+      wireErrors: v.wireErrors,
+      overlapCount: v.overlapCount,
+      drcErrorCount: v.drcErrorCount,
+      drcWarningCount: v.drcWarningCount,
+      outOfSheetCount: v.outOfSheetCount,
+      nets: v.nets,
+    }, null, 2));
+    return;
+  }
+  throw new Error(`Unknown command: ${cmd}`);
 }
 
 main().catch((err) => {
