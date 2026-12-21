@@ -47,14 +47,70 @@ test('PowerEDA Auditor passes a properly engineered Buck design', () => {
     ],
     pcbMetrics: {
       hasSolidBottomGndPour: true,
-      bottomNonGndSegments: 1,
-      thermalViasPlaced: 10,
+      bottomNonGndSegments: 0,
+      thermalViasPlaced: 14,
       gndStitchVias: 8,
-      minSwToFbMil: 83.1,
-      hotLoopDistanceMil: 145.3,
-      powerTrunkWidthByNet: { VIN: 24, SW: 34, VOUT: 34 },
+      minSwToFbMil: 84.8,
+      hotLoopDistanceMil: 165.6,
+      powerTrunkWidthByNet: { VIN: 30, SW: 40, VOUT: 40 },
+      bodyClearanceVerification: {
+        checkedComponents: 15,
+        collisionCount: 0,
+        minComponentGapMil: 49.5,
+        bodyCollisions: [],
+        tightBodyPairs: [],
+      },
     },
     edaVerification: { ratlinesTotal: 0, drcCount: 0 },
   });
   assert.equal(report.summary.critical, 0, JSON.stringify(report.findings.filter((f) => f.severity === 'CRITICAL')));
+  const dfm = report.findings.find((f) => f.id === 'DFM-01');
+  assert.ok(dfm && dfm.severity === 'PASS', 'Spacious non-overlapping PCB should pass DFM-01');
+});
+
+test('PowerEDA Auditor DFM-01 flags real component body overlaps as CRITICAL and tight gaps as WARNING', () => {
+  const base = {
+    spec: { topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 2, fswKHz: 400, vref: 0.596 },
+    parts: [
+      { ref: 'U1', role: '主控', supplierId: 'C311983', name: 'TPS54302DDCR', footprint: 'SOT-23-6' },
+      { ref: 'F1', role: '保险丝', category: 'fuse', supplierId: 'C49196649', name: '1812L200/36GR', footprint: 'F1812' },
+      { ref: 'D1', role: 'TVS', category: 'tvs', supplierId: 'C357961', name: 'SMBJ15A', footprint: 'SMB', ratings: { vrwmV: 15, vcMaxV: 24.4 } },
+      { ref: 'L1', role: '电感', category: 'inductor', supplierId: 'C16853', name: 'SWPA8040S150MT', footprint: 'IND-8040', ratings: { inductanceUH: 15, iSatA: 3.4, iRmsA: 2.6 } },
+    ],
+    edaVerification: { ratlinesTotal: 0, drcCount: 0 },
+  };
+
+  const collided = auditPowerDesign({
+    ...base,
+    pcbMetrics: {
+      bodyClearanceVerification: {
+        checkedComponents: 15,
+        collisionCount: 2,
+        minComponentGapMil: -65.9,
+        bodyCollisions: [
+          { a: 'C6', b: 'J2', overlapMil: 65.9 },
+          { a: 'F1', b: 'J1', overlapMil: 35.5 },
+        ],
+        tightBodyPairs: [],
+      },
+    },
+  });
+  const dfmCrit = collided.findings.find((f) => f.id === 'DFM-01');
+  assert.ok(dfmCrit && dfmCrit.severity === 'CRITICAL', 'Component body overlap must raise CRITICAL DFM-01');
+  assert.ok(dfmCrit.measured.includes('C6↔J2'), 'DFM-01 measured detail should list colliding pair');
+
+  const tight = auditPowerDesign({
+    ...base,
+    pcbMetrics: {
+      bodyClearanceVerification: {
+        checkedComponents: 15,
+        collisionCount: 0,
+        minComponentGapMil: 18.2,
+        bodyCollisions: [],
+        tightBodyPairs: [{ a: 'C4', b: 'C5', gapMil: 18.2 }],
+      },
+    },
+  });
+  const dfmWarn = tight.findings.find((f) => f.id === 'DFM-01');
+  assert.ok(dfmWarn && dfmWarn.severity === 'WARNING', 'Tight (<35mil) component spacing must raise WARNING DFM-01');
 });

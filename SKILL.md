@@ -5,7 +5,8 @@ description: >-
   专项裕量审查与增量改版（ECO）Skill。支持 Buck、Boost、LDO、单相桥式整流滤波等拓扑的
   工程参数计算、立创商城正规封装器件选型（拒绝 C99 伪编号）、规范 A4 图幅 .eprj3 原理图生成、
   电源约束自定义 PCB 布局布线（禁用 EDA 自动布线，兼顾过压保护、散热铺铜/热过孔、EMI 热环路与
-  SW/FB 隔离、IPC-2152 载流线宽）、12 项电源专项裕量审查及需求变更增量改版闭环。
+  SW/FB 隔离、IPC-2152 载流线宽、真实封装零叠压手焊间隙与原生 device2device DRC）、16 项电源与
+  DFM 专项裕量审查、嘉立创桌面端真图自检及需求变更增量改版闭环。
   Trigger on: "电源设计", "Buck", "Boost", "LDO", "整流", "电源审查", "电源改版",
   "PowerEDA", "降额检查", "电源PCB", "开关电源".
 ---
@@ -19,13 +20,13 @@ description: >-
 ## 强制工程原则（执行前必读）
 
 1. **只用立创商城正规 C 编号与实体封装**：严禁使用 `C99xxxxxxx` 社区伪编号或无封装符号。所有器件须经 `lib/parts/lcsc-selector.js` 校验 `supplierId`、`symbolUuid`、`footprintUuid`。
-2. **原理图优先采用规范正交真连线**：通过 `lib/schematic/wire-router.js` 与 `sch_PrimitiveWire.create` 绘制完整顶层功率母线、底层 GND 母线、错峰 IC 引脚引出线、标准 T 型节点圆点与功能分区框，并在生成后执行网表完整性校验（严禁出现 `$1N` 孤岛网或引脚意外短路）。
+2. **原理图优先采用规范正交真连线且完全避开 A4 标题栏**：通过 `lib/schematic/wire-router.js` 与 `sch_PrimitiveWire.create` 绘制完整顶层功率母线、底层 GND 母线、局部 `EN` 上拉（杜绝穿底绕线）、标准 T 型节点圆点与功能分区框；整体抬升至 `Y = 250..752` 避开右下角 A4 标题栏、关闭分段蓝字重复标注，并在生成后执行网表完整性校验（严禁出现 `$1N` 孤岛网或引脚意外短路）。
 3. **禁止调用嘉立创自动布线（`pcb_Document.autoRouting`）**：电源 PCB 必须走 `node bin/powereda.js route`（`lib/pcb/rules.js` + `lib/pcb/placer.js` + `lib/pcb/grid-router.js`），显式保证：
-   - **原生 `PCB_Drc` 规范化规则写入**：自动创建 `PWR_AC`、`PWR_MAIN`、`PWR_SW`、`SIG_FB`、`SIG_CTRL`、`GND_PLANE` 网络类，并在嘉立创 EDA 原生规则矩阵中写入分级线宽与安全线距（Power ≥ 12mil、AC ≥ 20mil、SW↔FB ≥ 50mil、板边 ≥ 20mil）；
-   - **对称对齐与实时自动极性校准**：主功率流 `J1 → F1 → TVS → CIN → U1 → L1/D1 → COUT → J2` 激光齐平排布，配 4 颗对称 M3 安装孔；实读立创封装焊盘坐标并自动修正任意 180° 反向器件；
+   - **原生 `PCB_Drc` 规范化规则写入**：自动创建 `PWR_AC`、`PWR_MAIN`、`PWR_SW`、`SIG_FB`、`SIG_CTRL`、`GND_PLANE` 网络类，并在嘉立创 EDA 原生规则矩阵中写入分级线宽、安全线距（Power ≥ 12mil、AC ≥ 20mil、SW↔FB ≥ 50mil、板边 ≥ 20mil）及 **`device2device = 0.508mm (20mil)` 器件实体防叠压 DRC**；
+   - **基于真实 `getPrimitivesBBox` 的手焊级零叠压布局 + 丝印归正**：主功率流 `J1 → F1 → TVS → CIN → U1 → L1/D1 → COUT → J2` 激光齐平排布，配 4 颗对称 M3 安装孔；确保全部相邻器件实体最小间距 `≥ 35mil`（实测 `49.5–58.4mil / 1.26–1.48mm`），自动将每颗器件位号丝印归正为水平 `0°` 并避开实体外框与焊盘；
    - **45° 直线优先 + 路径平滑**：对齐功率干线优先走直线与 45° 倒角，复杂绕障经 A* 后二次平滑消除锯齿；
    - **双层铺铜与散热通道**：顶层局部功率铺铜（`VIN` / `VOUT` / `VRECT` / `LDO_THERM_VOUT`）+ 底层完整实心 GND 参考平面 + 对齐的南向 GND 缝合过孔与散热过孔阵列。
-4. **先算再画，画完必审**：每个工程生成后必须运行 `audit` 解析真实落盘 `.epcb2` 铜皮与器件应力（含线宽 `PCB-01` 与分级线距 `PCB-02`），不得用截图或猜测代替真实核验。
+4. **先算再画，画完必审并做桌面端真图自检**：每个工程生成后必须运行 `audit` 解析真实落盘 `.epcb2` 铜皮与器件实体 BBox（含线宽 `PCB-01`、分级线距 `PCB-02`、器件零叠压与手焊间隙 `DFM-01`），并建议调用 `node scripts/desktop-capture.js <project.eprj3> <outDir> <prefix>` 从嘉立创桌面端导出 2200px 真实原理图 PNG 与真实 PCB 画布 PNG 进行视觉复核。
 5. **增量改版锁定未受影响约束**：指标变化（如电流从 2A 升至 3A）必须调用 `revise`，在原 `.eprj3` 上精准替换受影响器件（跨符号宽度替换时自动补桥接微线段并复核网表连通性）并联动重布与前后量化对比。
 
 ---
@@ -59,10 +60,13 @@ node bin/powereda.js route --manifest out/proj/<ProjectName>_manifest.json --hea
 ```
 核验返回 JSON：`failedConnections` 为 `[]`、`edaVerification.ratlinesTotal === 0`、`edaVerification.drcCount === 0`、`pouredRegionCount >= 1`。
 
-### 5. 12 项电源专项裕量 / 过压 / 散热 / EMI 审查
+### 5. 16 项电源专项裕量 / 过压 / 散热 / EMI / DFM 审查与桌面端真图复核
 ```bash
-# 审查刚生成的工程（自动解析真实落盘 .epcb2 铜皮）
+# 审查刚生成的工程（自动解析真实落盘 .epcb2 铜皮与器件实体 BBox）
 node bin/powereda.js audit --manifest out/proj/<ProjectName>_manifest.json --md out/proj/audit.md
+
+# 从本机嘉立创桌面端导出 2200px 真实原理图 PNG + PCB 真画布 PNG + 实体叠压统计
+node scripts/desktop-capture.js <path/to/board.eprj3> out/desktop board
 
 # 或审查任意已有 .eprj3 工程
 node bin/powereda.js audit --eprj3 <path/to/board.eprj3> --spec <spec.json> --md out/audit.md
