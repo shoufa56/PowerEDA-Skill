@@ -31,10 +31,10 @@ function usage() {
 Usage:
   node bin/powereda.js detect
   node bin/powereda.js calc     --spec <spec.json> [--out <calc.json>] [--md <calc.md>]
-  node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless]
-  node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless]
+  node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless | --live-ui]
+  node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d]
   node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>]
-  node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless]
+  node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui]
   node bin/powereda.js help
 `);
 }
@@ -77,7 +77,8 @@ async function main() {
       calc,
       projectName,
       outDir,
-      headless: Boolean(flags.headless),
+      headless: flags['live-ui'] ? false : Boolean(flags.headless),
+      keepOpen: Boolean(flags['keep-open']),
     });
     const v = manifest.schematicVerification;
     console.log(JSON.stringify({
@@ -103,7 +104,10 @@ async function main() {
     const report = await routePowerPcb({
       manifest,
       outDir,
-      headless: Boolean(flags.headless),
+      headless: flags['live-ui'] ? false : Boolean(flags.headless),
+      liveUi: Boolean(flags['live-ui']),
+      keepOpen: Boolean(flags['keep-open'] || flags['live-ui']),
+      open3d: Boolean(flags['preview-3d']),
     });
     console.log(JSON.stringify({
       projectName: report.projectName,
