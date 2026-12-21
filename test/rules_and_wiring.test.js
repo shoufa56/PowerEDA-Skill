@@ -77,3 +77,34 @@ test('Direct geometric router produces clean 45-degree chamfered doglegs and res
     assert.ok(Math.hypot(midX - 500, midY - 400) >= 100, 'Trace entered mounting hole keepout');
   }
 });
+
+test('Master V12 4-Layer Buck EVM plan generates inner planes, short FB cluster, test points, fiducials & power LED', () => {
+  const { buildPowerPlacementPlan } = require('../lib/pcb/placer');
+  const { buildSchematicBlueprint } = require('../lib/schematic/topologies');
+  const { auditPowerDesign } = require('../lib/audit/auditor');
+
+  const calc = calculatePowerDesign({
+    topology: 'buck', layers: 4, powerLed: true,
+    vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 3.3, iout: 2.5, fswKHz: 400, vref: 0.596,
+  });
+  const bp = buildSchematicBlueprint(calc);
+  assert.ok(bp.parts.some((p) => p.ref === 'LED1' && p.supplierId === 'C72043'));
+  assert.ok(bp.parts.some((p) => p.ref === 'R4' && p.supplierId === 'C21190'));
+
+  const plan = buildPowerPlacementPlan('buck', calc);
+  assert.equal(plan.layers, 4);
+  assert.equal(plan.fiducials.length, 3);
+  assert.equal(plan.testPoints.length, 4);
+  assert.ok(plan.innerPours.some((p) => p.layer === 15 && p.net === 'GND'));
+  assert.ok(plan.innerPours.some((p) => p.layer === 16 && p.net === 'VIN'));
+  assert.ok(plan.innerPours.some((p) => p.layer === 16 && p.net === 'VOUT'));
+  // Verify R3 sits directly under U1.FB (< 320mil center distance) instead of far away on the right!
+  const dU1R3 = Math.hypot(plan.placements.U1.x - plan.placements.R3.x, plan.placements.U1.y - plan.placements.R3.y);
+  assert.ok(dU1R3 < 320, `R3 should sit tightly below U1.FB, got ${dU1R3.toFixed(1)}mil`);
+
+  // Verify EMI-03 flags long high-Z FB trace and passes compact FB trace
+  const repShort = auditPowerDesign({ spec: calc.spec, calc, pcbMetrics: { hasSolidBottomGndPour: true, bottomNonGndSegments: 0, fbTotalLenMil: 320 } });
+  assert.equal(repShort.findings.find((f) => f.id === 'EMI-03').severity, 'PASS');
+  const repLong = auditPowerDesign({ spec: calc.spec, calc, pcbMetrics: { hasSolidBottomGndPour: true, bottomNonGndSegments: 0, fbTotalLenMil: 950 } });
+  assert.equal(repLong.findings.find((f) => f.id === 'EMI-03').severity, 'CRITICAL');
+});

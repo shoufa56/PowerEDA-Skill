@@ -14,7 +14,7 @@ description: >-
 
 # PowerEDA-Skill：电源设计、裕量审查与增量改版 Agent Skill
 
-> `#嘉立创EDA AI生态热身赛` · 版本 `v0.5.0`  
+> `#嘉立创EDA AI生态热身赛` · 版本 `v0.6.0`  
 > **官方 EDA 接入协议来源**：基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，V4.1.70+，推荐 V4.1.120+；零第三方 MCP 与外部依赖）。
 
 本 Skill 用于指导任意主流大模型 / Agent 宿主（Antigravity、Codex、Claude Code、Trae、QoderWork 等）调用 `PowerEDA-Skill` 工具链与嘉立创 EDA 专业版官方 CLI，完成从自然语言电源指标到可打样 `.eprj3` 工程的设计、审查与改版闭环。
@@ -41,8 +41,14 @@ description: >-
 
 | 字段 | 适用拓扑 | 必填 | 单位 / 含义 | 示例 |
 |---|---|---|---|---|
-| `topology` | 全部 | ✅ | `"buck"` \| `"boost"` \| `"rectifier"` \| `"ldo"` | `"buck"` |
-| `name` | 全部 | 可选 | 工程默认名称前缀 | `"PowerEDA-Buck-12V-5V-2A"` |
+| `topology` | 全部 | ✅ | `"buck"` \| `"boost"` \| `"rectifier"` \| `"ldo"` \| `"halfbridge"` | `"halfbridge"` |
+| `name` | 全部 | 可选 | 工程默认名称前缀 | `"PowerEDA-HalfBridge-80V30A-REV3"` |
+| `layers` / `copperOz` | `buck`, `halfbridge` | 可选 | PCB 层数（`2` 或 `4`，4 层自动生成 `IN1_GND` + `IN2_PWR` 内电层）与铜厚（oz） | `4` / `2` |
+| `reversePolarityMosfet` | `buck` | 可选 | 启用主动 P-MOSFET 防反接驱动（`AOD4185` + `BZT52C12` 12V 稳压管 + `100kΩ`） | `true` |
+| `uvloDivider` / `powerLed` | `buck` | 可选 | 启用硬件 UVLO 使能分压（`R1/R5`）与输出电源状态指示灯 | `true` / `true` |
+| `postLdoVout` / `postLdoIout` | `buck` | 可选 | 级联后级低噪 LDO（如 `3.3V / 0.5A` `AMS1117-3.3` + 独立 `XH2.54` 端子） | `3.3` / `0.5` |
+| `vbusMin` / `vbusNom` / `vbusMax` | `halfbridge` | ✅ | 半桥高压直流母线最小 / 标称 / 最大电压（V） | `48` / `80` / `84` |
+| `vccDrive` / `deadTimeMinNs` | `halfbridge` | 可选 | 驱动供电电压（V，默认 `12`）与 MCU 死区保护要求（ns，默认 `600`） | `12` / `600` |
 | `vinMin` / `vinNom` / `vinMax` | `buck`, `boost`, `ldo` | ✅ | 输入电压最小 / 标称 / 最大（V） | `10.5` / `12.0` / `15.0` |
 | `vout` | `buck`, `boost`, `ldo` | ✅ | 目标直流输出电压（V） | `5.0` |
 | `iout` | 全部 | ✅ | 额定最大输出电流（A） | `2.0` |
@@ -68,6 +74,12 @@ description: >-
 
 // 4) LDO (5V -> 3.3V / 0.5A)
 { "topology": "ldo", "vinMin": 4.5, "vinNom": 5, "vinMax": 5.5, "vout": 3.3, "iout": 0.5 }
+
+// 5) 4-Layer Dual-Rail Buck Pro (12V -> 5V/2.5A + P-MOS Reverse-Polarity + UVLO + 3.3V Post-LDO)
+{ "topology": "buck", "vinMin": 10.5, "vinNom": 12, "vinMax": 15, "vout": 5, "iout": 2.5, "fswKHz": 400, "vref": 0.596, "layers": 4, "reversePolarityMosfet": true, "uvloDivider": true, "powerLed": true, "postLdoVout": 3.3, "postLdoIout": 0.5 }
+
+// 6) 4-Layer 2oz Industrial Half-Bridge Driver (80V / 30A EG2106 + Dual 150V/100A MOSFETs)
+{ "topology": "halfbridge", "vbusMin": 48, "vbusNom": 80, "vbusMax": 84, "iout": 30, "fswKHz": 25, "vccDrive": 12, "layers": 4, "copperOz": 2, "taMaxC": 50 }
 ```
 
 ---

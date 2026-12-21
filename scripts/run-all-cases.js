@@ -33,11 +33,13 @@ function runStep(title, cmd, args) {
 }
 
 const summary = [];
-summary.push(runStep('Unit Tests (23 specs)', process.execPath, ['--test', 'test/calc.test.js', 'test/parts.test.js', 'test/router.test.js', 'test/audit.test.js', 'test/rules_and_wiring.test.js', 'test/parser_and_eco.test.js']));
+summary.push(runStep('Unit Tests (28 specs)', process.execPath, ['--test', 'test/calc.test.js', 'test/parts.test.js', 'test/router.test.js', 'test/audit.test.js', 'test/rules_and_wiring.test.js', 'test/parser_and_eco.test.js', 'test/halfbridge_and_pro.test.js']));
 summary.push(runStep('Case 1 Calc (Buck 12V->5V/2A)', process.execPath, ['bin/powereda.js', 'calc', '--spec', 'examples/case1-buck-12v-5v-2a/spec.json', '--out', 'out/verify/case1_calc.json', '--quiet']));
 summary.push(runStep('Case 2 Calc (Boost 5V->12V/0.5A)', process.execPath, ['bin/powereda.js', 'calc', '--spec', 'examples/case2-boost-5v-12v-0.5a/spec.json', '--out', 'out/verify/case2_calc.json', '--quiet']));
 summary.push(runStep('Case 3 Calc (Rectifier AC7.5V->DC5V)', process.execPath, ['bin/powereda.js', 'calc', '--spec', 'examples/case3-rectifier-ac9v-dc5v/spec.json', '--out', 'out/verify/case3_calc.json', '--quiet']));
 summary.push(runStep('Case 4 Flawed-Board Audit (Catch 9 CRITICAL)', process.execPath, ['bin/powereda.js', 'audit', '--fixture', 'examples/case4-flawed-board-audit/flawed_buck.json', '--out', 'out/verify/case4_audit.json', '--quiet']));
+summary.push(runStep('Case 5 Calc (4L Dual-Rail Buck Pro)', process.execPath, ['bin/powereda.js', 'calc', '--spec', 'examples/case5-buck-4layer-pro-dual-rail/spec.json', '--out', 'out/verify/case5_calc.json', '--quiet']));
+summary.push(runStep('Case 6 Calc (80V/30A 4L Half-Bridge REV3)', process.execPath, ['bin/powereda.js', 'calc', '--spec', 'examples/case6-halfbridge-80v-30a-eg2106/spec.json', '--out', 'out/verify/case6_calc.json', '--quiet']));
 
 const c4 = JSON.parse(fs.readFileSync(path.join(root, 'out/verify/case4_audit.json'), 'utf8'));
 if (c4.summary.critical < 6) {

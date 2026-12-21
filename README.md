@@ -3,9 +3,9 @@
 > **参赛话题**：`#嘉立创EDA AI生态热身赛`  
 > **参赛赛道**：AI Agent 赛道（Agent Skill）  
 > **官方 EDA 接入协议**：直接基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，遵循 `doctor` / `mode` / `open` / `session` / `invoke --code-file` / `doc` / `format validate` 协议，无需第三方 MCP）  
-> **实测验证环境**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js v22（零第三方依赖）· 版本 `v0.5.0`
+> **实测验证环境**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js v22（零第三方依赖）· 版本 `v0.6.0`
 
-面向电源硬件工程师的跨模型开源 **Agent Skill**，深度接入嘉立创 EDA 专业版内置 CLI（`lceda-pro`）与 `.eprj3` 文件夹工程，打通 **「电气参数计算 → 立创商城真实封装选型 → 规范真连线原理图生成 → 电源分级 DRC（含器件实体间距 `device2device`）与真 BBox 手焊级对称 PCB 布局布线（禁用自动布线）→ 16 项电源与可制造性专项审查（含 `DFM-01`）→ 嘉立创桌面端真图自检 → 需求变更增量改版（ECO）复验」** 完整工程闭环。
+面向电源硬件工程师的跨模型开源 **Agent Skill**，深度接入嘉立创 EDA 专业版内置 CLI（`lceda-pro`）与 `.eprj3` 文件夹工程，支持 **2 层 / 4 层（`TOP / IN1_GND / IN2_PWR / BOT_GND`）工业级电源板设计**，覆盖 **Buck、四层防反接+UVLO+双路 Buck Pro、Boost、单相桥式整流、LDO 及 80V/30A 2.4kW 四层 2oz 工业半桥驱动板（EG2106 + 双 150V/100A MOSFET）**，打通 **「电气参数计算 → 立创商城真实封装选型 → 规范真连线原理图生成 → 电源分级 DRC（含器件实体间距 `device2device`）与真 BBox 手焊级四层 PCB 布局布线（禁用自动布线）→ 17 项电源与半桥工业专项审查（含 `HB-01~04`、`EMI-03`、`DFM-01`）→ 嘉立创桌面端逐层真图自检 → 需求变更增量改版（ECO）复验」** 完整工程闭环。
 
 ---
 
@@ -39,9 +39,18 @@
 
 ---
 
-## 嘉立创 EDA 专业版桌面端真图对比（v4 缺陷自检 → Master V10 终版实测）
+## 嘉立创 EDA 专业版桌面端真图实测（含 4 层旗舰工业板与逐层内电层实拍）
 
-> 以下全部截图均由 **本机嘉立创 EDA 专业版（JLCEDA Pro 4.1.128）桌面端直接渲染导出**（原理图为原生 `sch_ManufactureData.getPngFile` 2200px 真图，PCB 为可见桌面端 `getCurrentRenderedAreaImage` 真实画布截图，真实展现顶层 `VIN/SW/VOUT/GND` 多区覆铜岛、屏蔽过孔阵与圆角板框）。
+> 以下全部截图均由 **本机嘉立创 EDA 专业版（JLCEDA Pro 4.1.128）桌面端直接渲染导出**（原理图为原生 `sch_ManufactureData.getPngFile` 2200px 真图，PCB 为可见桌面端 `getCurrentRenderedAreaImage` 真实画布与逐层内电层截图）。
+
+### 旗舰四层工业板实拍（v0.6.0 新增）
+
+| 旗舰四层工程 | 嘉立创桌面端原理图 | 顶层布线与铜皮岛 (`Top Layer`) | 内电层 2 电源平面 (`IN2_PWR`, Layer 16) | 实测闭环指标 |
+|---|---|---|---|---|
+| **案例 6：80V/30A 工业半桥驱动板 REV3**<br>（EG2106 + 双 150V/100A MOSFET + 4×2512 合金采样 + 60A XT60 + 4 层 2oz） | ![Half-Bridge REV3 Schematic](docs/previews/hb_rev3_real_sch.png) | ![Half-Bridge REV3 Top](docs/previews/hb_rev3_real_pcb_top.png) | ![Half-Bridge REV3 IN2](docs/previews/hb_rev3_real_pcb_in2_pwr.png) | **114.3×70.1mm 4 层 2oz · 41 颗立创实测器件 · 0 飞线 · 0 DRC · 15/15 PASS（独立 `.eprj3` 13/13 PASS）**<br>修复旧版 REV2 全部 10 颗错贴 C 编号、100V 管雪崩击穿、18A 端子过载、4.5W 采样过热及 3 处 TO-220 叠压；**14 区四层铺铜**（`GND`/`PGND` 星形隔离 + 3 块互不重叠 30A 倒角内电层铜岛）+ **92 颗过孔** + **7 示波器测试点** + **3 Mark 点** + **0 叠压（最小 `52.8mil`）** |
+| **案例 5：四层双路 Buck Pro**<br>（防反接 P-MOSFET `AOD4185` + 硬件 UVLO + `5V/2.5A` Buck + `3.3V` 低噪后级 LDO） | ![Buck 4L Pro Schematic](docs/previews/buck4l_pro_real_sch.png) | ![Buck 4L Pro Top](docs/previews/buck4l_pro_real_pcb_top.png) | ![Buck 4L Pro IN2](docs/previews/buck4l_pro_real_pcb_in2_pwr.png) | **90.4×39.1mm 4 层 · 27 颗立创实测器件 · 0 飞线 · 0 DRC · 17/17 PASS（独立 `.eprj3` 15/15 PASS）**<br>**13 区四层铺铜**（完整实心 `IN1_GND` + `IN2` 三路倒角 `VIN/5V/3.3V` 电源岛 + 底层实心 `GND` 且 **0 条非 GND 走线**）+ **63 颗过孔** + **6 示波器测试点** + 双色上电指示灯 + 超短 `FB=9.5mm` (`SW↔FB=84.8mil`) + **0 叠压（最小 `40.1mil`）** |
+
+### 基础拓扑与 ECO 增量改版对照（v4 缺陷自检 → Master 终版）
 
 | 案例与阶段 | 嘉立创桌面端实测原理图 | 嘉立创桌面端实测 PCB | 关键实测指标（原生 `PCB_Drc` + `getPrimitivesBBox`） |
 |---|---|---|---|
@@ -57,7 +66,7 @@
 
 | 序号 | 立项目标维度 | 验收标准 | 完成状态 | 实测核验依据 |
 |---|---|---|---|---|
-| 1 | 电源参数计算引擎 | 支持 Buck、Boost、LDO、单相桥式整流滤波，输出电感/饱和电流、纹波、E96 分压、DC-Bias、过压、热结温及 IPC-2152 线宽约束 | ✅ 已完成 | `npm test`（23/23 项单元测试全通过） |
+| 1 | 电源参数计算引擎 | 支持 Buck、Boost、LDO、单相桥式整流滤波及 80V/30A 工业半桥驱动，输出电感/饱和电流、纹波、E96 分压、DC-Bias、过压、MOSFET/采样热降额及 IPC-2152 线宽约束 | ✅ 已完成 | `npm test`（28/28 项单元测试全通过） |
 | 2 | 立创商城真实封装选型 | 拒绝 `C99` 伪编号与无封装器件，100% 采用立创商城实测带封装料号并导出 BOM | ✅ 已完成 | `test/parts.test.js` + 3 案例实测 `BOM-01` 100% 合规 |
 | 3 | 规范 `.eprj3` 真连线原理图生成 | 正交母线 + T 型节点 + 功能区框 + 避让 A4 标题栏 + 无分段重影文字 + 预期网表闭环核验 | ✅ 已完成 | 4 个工程均经桌面端 2200px 真图复核，`wireErrors=[]`、`overlapCount=0`、`drcErrorCount=0`、0 `$1N` 孤岛网 |
 | 4 | 电源约束自定义 PCB 布局布线 | **禁用 `autoRouting`**；写入原生 `PCB_Drc`（含 `device2device=20mil`）+ 真实 BBox 手焊级零叠压布局 + 丝印归正 + 45° 平滑自定义布线 + 顶底层铺铜 + M3 安装孔 | ✅ 已完成 | 案例 1(2A/3A ECO)、案例 2、案例 3 全部实测 `ratlinesTotal=0`、`drcCount=0`、**0 器件叠压 (`49.5–58.4mil`)**、桌面端真图复核通过 |
@@ -124,7 +133,21 @@ node bin/powereda.js audit --manifest out/case3/PowerEDA-Rect-Case3_manifest.jso
 node bin/powereda.js audit --fixture examples/case4-flawed-board-audit/flawed_buck.json
 ```
 
-### 一键端到端复现全部 4 个案例（含实机 EDA）
+### 案例 5（旗舰 4 层双路）：12V → 5V/2.5A + 3.3V 低噪后级 LDO + 主动防反接 P-MOSFET & 硬件 UVLO
+```bash
+node bin/powereda.js generate --spec examples/case5-buck-4layer-pro-dual-rail/spec.json --name PowerEDA-Buck4L-Pro --out-dir out/case5 --headless
+node bin/powereda.js route --manifest out/case5/PowerEDA-Buck4L-Pro_manifest.json --headless
+node bin/powereda.js audit --manifest out/case5/PowerEDA-Buck4L-Pro_manifest.json --pcb-report out/case5/PowerEDA-Buck4L-Pro_pcb_report.json --out out/case5/audit.md
+```
+
+### 案例 6（旗舰 4 层 2oz 工业大功率）：80V / 30A 半桥驱动板 REV3（EG2106 + 双 150V/100A MOSFET + 4×2512 合金采样 + XT60）
+```bash
+node bin/powereda.js generate --spec examples/case6-halfbridge-80v-30a-eg2106/spec.json --name PowerEDA-HalfBridge-80V30A-REV3 --out-dir out/case6 --headless
+node bin/powereda.js route --manifest out/case6/PowerEDA-HalfBridge-80V30A-REV3_manifest.json --headless
+node bin/powereda.js audit --manifest out/case6/PowerEDA-HalfBridge-80V30A-REV3_manifest.json --pcb-report out/case6/PowerEDA-HalfBridge-80V30A-REV3_pcb_report.json --out out/case6/audit.md
+```
+
+### 一键端到端复现基础案例（含实机 EDA）
 ```bash
 node scripts/run-all-cases.js --live
 ```

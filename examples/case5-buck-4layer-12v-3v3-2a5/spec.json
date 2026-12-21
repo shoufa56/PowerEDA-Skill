@@ -1,0 +1,17 @@
+{
+  "name": "PowerEDA-Buck4L-12V-3V3-2A5",
+  "topology": "buck",
+  "layers": 4,
+  "powerLed": true,
+  "vinMin": 10.5,
+  "vinNom": 12,
+  "vinMax": 15,
+  "vout": 3.3,
+  "iout": 2.5,
+  "fswKHz": 400,
+  "vref": 0.596,
+  "vRippleMaxMv": 35,
+  "taMaxC": 50,
+  "copperOz": 1,
+  "icAbsMaxV": 28
+}

@@ -1,7 +1,7 @@
 {
   "name": "powereda-skill",
-  "version": "0.5.0",
-  "description": "PowerEDA：面向电源工程师的嘉立创EDA AI设计、裕量审查与增量改版 Skill",
+  "version": "0.6.0",
+  "description": "PowerEDA：面向电源工程师的嘉立创EDA AI四层板设计、裕量审查与增量改版 Skill",
   "license": "MIT",
   "bin": {
     "powereda": "./bin/powereda.js"
@@ -20,6 +20,9 @@
     "boost",
     "ldo",
     "rectifier",
+    "half-bridge",
+    "mosfet-driver",
+    "4-layer",
     "agent-skill",
     "pcb-routing",
     "dfm"

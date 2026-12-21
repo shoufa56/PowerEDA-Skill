@@ -1,0 +1,20 @@
+{
+  "name": "PowerEDA-HalfBridge-80V30A-REV3",
+  "topology": "halfbridge",
+  "layers": 4,
+  "copperOz": 2,
+  "vbusMin": 48,
+  "vbusNom": 80,
+  "vbusMax": 84,
+  "iout": 30,
+  "fswKHz": 25,
+  "vccDrive": 12,
+  "mosfetVdsMaxV": 150,
+  "mosfetRdsOnOhm": 0.0098,
+  "mosfetQgNc": 95,
+  "shuntCount": 4,
+  "shuntUnitMohm": 10,
+  "shuntUnitPowerW": 2,
+  "deadTimeMinNs": 600,
+  "taMaxC": 50
+}

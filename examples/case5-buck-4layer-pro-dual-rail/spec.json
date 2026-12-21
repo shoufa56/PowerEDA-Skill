@@ -1,0 +1,20 @@
+{
+  "name": "PowerEDA-Buck4L-Pro-DualRail",
+  "topology": "buck",
+  "layers": 4,
+  "powerLed": true,
+  "reversePolarityMosfet": true,
+  "uvloDivider": true,
+  "postLdoVout": 3.3,
+  "vinMin": 10.5,
+  "vinNom": 12,
+  "vinMax": 15,
+  "vout": 5.0,
+  "iout": 2.5,
+  "fswKHz": 400,
+  "vref": 0.596,
+  "vRippleMaxMv": 45,
+  "taMaxC": 50,
+  "copperOz": 1,
+  "icAbsMaxV": 28
+}
