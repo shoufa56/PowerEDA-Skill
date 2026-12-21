@@ -1,0 +1,16 @@
+{
+  "name": "Case2_Boost_5V_to_12V_0.5A",
+  "topology": "boost",
+  "vinMin": 4.5,
+  "vinNom": 5.0,
+  "vinMax": 5.5,
+  "vout": 12.0,
+  "iout": 0.5,
+  "fswKHz": 1200,
+  "vref": 0.6,
+  "vd": 0.45,
+  "vRippleMaxMv": 120,
+  "taMaxC": 50,
+  "icAbsMaxV": 28,
+  "copperOz": 1
+}

@@ -1,0 +1,27 @@
+{
+  "name": "powereda-skill",
+  "version": "0.1.0",
+  "description": "PowerEDA：面向电源工程师的嘉立创EDA AI设计、裕量审查与增量改版 Skill",
+  "license": "MIT",
+  "bin": {
+    "powereda": "./bin/powereda.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "lceda-pro",
+    "easyeda-pro",
+    "power-electronics",
+    "buck",
+    "boost",
+    "ldo",
+    "rectifier",
+    "agent-skill",
+    "pcb-routing",
+    "dfm"
+  ]
+}

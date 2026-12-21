@@ -1,0 +1,17 @@
+{
+  "name": "Case3_Rectifier_AC7.5V_to_DC5V_0.25A",
+  "topology": "rectifier",
+  "vacRmsMin": 6.8,
+  "vacRmsNom": 7.5,
+  "vacRmsMax": 8.2,
+  "lineFreqHz": 50,
+  "iout": 0.25,
+  "vBridgeDrop": 1.6,
+  "vRippleMaxV": 1.0,
+  "regulatedVout": 5.0,
+  "ldoDropout": 1.2,
+  "ldoAbsMaxV": 18,
+  "ldoThetaJA": 40,
+  "taMaxC": 50,
+  "copperOz": 1
+}
