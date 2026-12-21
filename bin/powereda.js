@@ -6,6 +6,7 @@ const path = require('path');
 const { calculatePowerDesign, renderCalculationMarkdown } = require('../lib/calc');
 const { EdaClient } = require('../lib/eda/client');
 const { generatePowerSchematic } = require('../lib/schematic/builder');
+const { routePowerPcb } = require('../lib/pcb/pipeline');
 
 function parseArgs(argv) {
   const cmd = argv[2];
@@ -29,10 +30,10 @@ Usage:
   node bin/powereda.js detect
   node bin/powereda.js calc     --spec <spec.json> [--out <calc.json>] [--md <calc.md>]
   node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless]
+  node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless]
   node bin/powereda.js help
 
-Upcoming commands (M3-M4):
-  route      Custom power-aware PCB placement & routing (NO autoRouting)
+Upcoming commands (M4):
   audit      Power margin, overvoltage, thermal & EMI audit on .eprj3
   revise     Incremental ECO revision with locked constraints & re-verification
 `);
@@ -93,6 +94,25 @@ async function main() {
       drcWarningCount: v.drcWarningCount,
       outOfSheetCount: v.outOfSheetCount,
       nets: v.nets,
+    }, null, 2));
+    return;
+  }
+  if (cmd === 'route') {
+    if (!flags.manifest) throw new Error('--manifest <manifest.json> is required');
+    const manifest = JSON.parse(fs.readFileSync(flags.manifest, 'utf8'));
+    const outDir = flags['out-dir'] ? path.resolve(flags['out-dir']) : path.dirname(path.resolve(flags.manifest));
+    const report = await routePowerPcb({
+      manifest,
+      outDir,
+      headless: Boolean(flags.headless),
+    });
+    console.log(JSON.stringify({
+      projectName: report.projectName,
+      routingEngine: report.routingEngine,
+      placedComponentCount: report.placedComponentCount,
+      routingMetrics: report.routingMetrics,
+      edaVerification: report.edaVerification,
+      pcbReportPath: report.pcbReportPath,
     }, null, 2));
     return;
   }
