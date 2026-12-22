@@ -19,8 +19,8 @@
 - 四层板堆叠通过 `await eda.pcb_Layer.setTheNumberOfCopperLayers(4)` 启用（内层固定为 Layer `15` = `IN1_GND`、Layer `16` = `IN2_PWR`）；多参考地平面（如半桥 `GND` | `PGND` 星形隔离）在 `placer.js` 中用 `planeNets: ['GND', 'PGND']` 配合 `perimeterViaFence.splitNetAtX` 实现。
 - Windows 下向 `lceda-pro invoke` 传超大 `--args`（> 6KB，例如 40+ 器件四层板布线负载）会触发 32KB `ENAMETOOLONG`，`lib/eda/client.js` 已自动将大 JSON 内联进 `--code-file`。
 - 丝印装饰直线（Layer 3）须用 `eda.pcb_PrimitivePolyline.create('', 3, poly, width, false)`，不能用空网络的 `pcb_PrimitiveLine`。
-- 原理图真图导出优先用 `eda.sch_ManufactureData.getPngFile('sch.png', { width: 2200 })`；PCB 真图须在 `headless: false` 可见会话中调用 `eda.dmt_EditorControl.getCurrentRenderedAreaImage(tabId)`。
-- 写盘后可用官方 `lceda-pro format validate --file <file>` 验证 `.esch2` / `.epcb2` 格式合规性。
+- 原理图真图导出优先用 `eda.sch_ManufactureData.getPngFile('sch.png', { width: 2200 })`；PCB 真图与 3D STEP 导出（`eda.pcb_ManufactureData.get3DFile`）须在 `headless: false` 可见会话中运行（`headless: true` 无 WebGL 上下文会导致 3D STEP 导出挂起），Gerber/BOM/PickAndPlace 则可在 `headless: true` 下直接完成。
+- 写盘后可用官方 `lceda-pro format validate --file <file> --lenient` 验证 `.esch2` / `.epcb2` 格式合规性（已集成至 `route` 默认门禁、`audit --format-validate` 与 `export` 命令）。
 
 ## 4. 每次改动的最小验收清单
 ```bash

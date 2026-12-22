@@ -136,11 +136,11 @@ node bin/powereda.js route --manifest out/proj/<ProjectName>_manifest.json --liv
 
 ### 5. 17+ 项电源专项裕量 / 过压 / 散热 / EMI / 防锐角 / DFM 审查与桌面端真图复核
 ```bash
-# 审查刚生成的工程（自动解析真实落盘 .epcb2 铜皮、走线角度 PCB-03 与器件实体 BBox，并附带发板前人工复核清单）
-node bin/powereda.js audit --manifest out/proj/<ProjectName>_manifest.json --md out/proj/audit.md
+# 审查刚生成的工程（自动解析真实落盘 .epcb2 铜皮、走线角度 PCB-03 与器件实体 BBox，并附带发板前人工复核清单；加 --format-validate 联动官方格式校验 FMT-02）
+node bin/powereda.js audit --manifest out/proj/<ProjectName>_manifest.json --format-validate --md out/proj/audit.md
 
 # 独立审查任意第三方 .eprj3 工程（自动直读 .esch2 + .epcb2 提取 BOM、C编号、封装、走线角度与铜皮！）
-node bin/powereda.js audit --eprj3 <path/to/any-power-board.eprj3> --spec <spec.json> --md out/audit.md
+node bin/powereda.js audit --eprj3 <path/to/any-power-board.eprj3> --spec <spec.json> --format-validate --md out/audit.md
 
 # 从本机嘉立创桌面端导出 2200px 真实原理图 PNG + PCB 真画布 PNG + 实体叠压统计
 node scripts/desktop-capture.js <path/to/board.eprj3> out/desktop board
@@ -149,12 +149,21 @@ node scripts/desktop-capture.js <path/to/board.eprj3> out/desktop board
 node bin/powereda.js audit --fixture examples/case4-flawed-board-audit/flawed_buck.json
 ```
 
-### 6. 发板前交叉复核与人工终检（ERC/DRC 0 报错 ≠ 可直接打板）
+### 6. 一键导出制造文件（Gerber / BOM / SMT 坐标 / 3D STEP）与产物完整性校验
+```bash
+# 导出全套制造资料并自动校验 ZIP/CSV/STEP 产物完整性与官方 format validate（未过门禁自动返回退出码 2）
+node bin/powereda.js export --manifest out/proj/<ProjectName>_manifest.json --out-dir out/proj/manufacturing
+
+# 仅导出指定格式（如 Gerber + BOM + Pick & Place，静默 headless 可直接完成）
+node bin/powereda.js export --eprj3 <path/to/board.eprj3> --formats gerber,bom,pnp --out-dir out/mfg --headless
+```
+
+### 7. 发板前交叉复核与人工终检（ERC/DRC 0 报错 ≠ 可直接打板）
 即使 `audit` 全部 `PASS` 且嘉立创原生 `0 飞线 / 0 DRC`，**不要直接宣称“100% 无需人工复核即可打板”**。最终交付给用户时必须完成以下闭环：
 1. **桌面端真图肉眼复核**：阅读 `desktop-capture.js` 导出的真实原理图与逐层 PCB PNG，交叉检查丝印极性、引脚方向、铜皮孤岛与接口朝向；
 2. **输出「发板前人工必核 6 项重点清单」**：直接呈现 `audit.md` 末尾按当前拓扑动态生成的 6 个必核位号与核对方法（含耐压极性、引脚 1 脚与封装、关键环路/死区/爬电距离、载流过孔与 3D 干涉），并优先标注任何未闭环的 `WARNING/CRITICAL`。
 
-### 7. 需求变更增量改版（ECO）与改版前后量化复验
+### 8. 需求变更增量改版（ECO）与改版前后量化复验
 ```bash
 # 示例 A：电流升级 2A -> 3A（锁 12 器件，精准升级 L1/C4/C5，功率线宽 40 -> 60mil）
 node bin/powereda.js revise \

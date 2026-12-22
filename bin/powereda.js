@@ -6,6 +6,7 @@ const path = require('path');
 const pkg = require('../package.json');
 const { calculatePowerDesign, renderCalculationMarkdown, validatePowerSpec } = require('../lib/calc');
 const { EdaClient } = require('../lib/eda/client');
+const { exportManufacturingFiles } = require('../lib/eda/exporter');
 const { generatePowerSchematic } = require('../lib/schematic/builder');
 const { routePowerPcb } = require('../lib/pcb/pipeline');
 const { auditPowerDesign, renderAuditMarkdown } = require('../lib/audit/auditor');
@@ -33,8 +34,9 @@ Usage:
   node bin/powereda.js detect
   node bin/powereda.js calc     --spec <spec.json> [--out <calc.json>] [--md <calc.md>]
   node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless | --live-ui] [--allow-fail]
-  node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--allow-fail]
-  node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>] [--strict | --allow-fail]
+  node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--no-format-validate] [--allow-fail]
+  node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>] [--format-validate] [--strict | --allow-fail]
+  node bin/powereda.js export   (--manifest <manifest.json> | --eprj3 <path>) [--out-dir <dir>] [--prefix <name>] [--formats gerber,bom,pnp,step] [--bom-format csv|xlsx] [--pnp-format csv|xlsx] [--pnp-unit mm|mil] [--headless | --live-ui] [--no-format-validate] [--allow-fail]
   node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--allow-fail]
   node bin/powereda.js help
 `);
@@ -120,6 +122,7 @@ async function main() {
       liveUi: Boolean(flags['live-ui']),
       keepOpen: Boolean(flags['keep-open'] || flags['live-ui']),
       open3d: Boolean(flags['preview-3d']),
+      validateFormat: !flags['no-format-validate'],
     });
     const gateFailures = [];
     const failedConns = report.routingMetrics?.failedConnections || [];
@@ -127,6 +130,7 @@ async function main() {
     const oddCnt = report.routingMetrics?.routingQuality?.oddAngleCount || 0;
     const collisions = report.bodyClearanceVerification?.collisionCount || 0;
     const dangling = report.formatIntegrity?.remainingDangling || 0;
+    const fmtVal = report.formatIntegrity?.officialFormatValidation;
     if (failedConns.length > 0) gateFailures.push(`failedConnections=${failedConns.length}`);
     if ((report.edaVerification?.ratlinesTotal ?? 0) > 0) gateFailures.push(`ratlinesTotal=${report.edaVerification.ratlinesTotal}`);
     if ((report.edaVerification?.drcCount ?? 0) > 0) gateFailures.push(`drcCount=${report.edaVerification.drcCount}`);
@@ -134,6 +138,9 @@ async function main() {
     if (acuteCnt > 0) gateFailures.push(`acuteAngles=${acuteCnt}`);
     if (oddCnt > 0) gateFailures.push(`oddAngles=${oddCnt}`);
     if (dangling > 0) gateFailures.push(`danglingPoured=${dangling}`);
+    if (fmtVal && fmtVal.checked && !fmtVal.ok) {
+      gateFailures.push(`formatValidate(errors=${fmtVal.totalErrors},refDangling=${fmtVal.refDanglingCount})`);
+    }
     console.log(JSON.stringify({
       projectName: report.projectName,
       routingEngine: report.routingEngine,
@@ -177,6 +184,7 @@ async function main() {
         pcbMetrics: pcbRep?.routingMetrics || null,
         eprj3Path: m.eprj3Path,
         edaVerification: pcbRep?.edaVerification || null,
+        formatValidation: pcbRep?.formatIntegrity?.officialFormatValidation || null,
       };
       title = `PowerEDA 电源专项审查报告 — ${m.projectName}`;
     } else if (flags.eprj3 && flags.spec) {
@@ -186,6 +194,11 @@ async function main() {
       title = `PowerEDA 独立工程审查报告 — ${path.basename(flags.eprj3)}`;
     } else {
       throw new Error('audit requires --manifest <file>, --fixture <file>, or --eprj3 <path> --spec <file>');
+    }
+
+    if (flags['format-validate'] && auditInput.eprj3Path) {
+      const client = new EdaClient();
+      auditInput.formatValidation = client.validateProjectFormat(auditInput.eprj3Path, { lenient: true });
     }
 
     const report = auditPowerDesign(auditInput);
@@ -208,6 +221,72 @@ async function main() {
         console.error(`GATE FAILED (audit --strict): ${report.summary.warning} WARNING findings (verdict=${report.summary.verdict})`);
         process.exit(2);
       }
+    }
+    return;
+  }
+  if (cmd === 'export') {
+    let eprj3Path = flags.eprj3 || null;
+    let projectId = null;
+    let defaultOutDir = null;
+    let defaultPrefix = null;
+    if (flags.manifest) {
+      const m = JSON.parse(fs.readFileSync(flags.manifest, 'utf8'));
+      eprj3Path = eprj3Path || m.eprj3Path;
+      projectId = m.projectId || null;
+      defaultOutDir = path.join(path.dirname(path.resolve(flags.manifest)), 'manufacturing');
+      defaultPrefix = m.projectName || null;
+    }
+    if (!eprj3Path) {
+      throw new Error('export requires --manifest <manifest.json> or --eprj3 <path>');
+    }
+    const outDir = flags['out-dir'] ? path.resolve(flags['out-dir']) : defaultOutDir;
+    const report = await exportManufacturingFiles({
+      eprj3Path,
+      projectId,
+      outDir,
+      prefix: flags.prefix || defaultPrefix,
+      formats: flags.formats || undefined,
+      bomFormat: flags['bom-format'] || 'csv',
+      pnpFormat: flags['pnp-format'] || 'csv',
+      pnpUnit: flags['pnp-unit'] || 'mm',
+      headless: flags['live-ui'] ? false : true,
+      validateFormat: !flags['no-format-validate'],
+    });
+    const gateFailures = [];
+    if (report.formatValidation && report.formatValidation.checked && !report.formatValidation.ok) {
+      gateFailures.push(`formatValidate(errors=${report.formatValidation.totalErrors},refDangling=${report.formatValidation.refDanglingCount})`);
+    }
+    for (const f of report.failedArtifacts || []) {
+      gateFailures.push(`${f.format}:${f.reason}`);
+    }
+    console.log(JSON.stringify({
+      projectName: report.projectName,
+      eprj3Path: report.eprj3Path,
+      outDir: report.outDir,
+      requestedFormats: report.requestedFormats,
+      formatValidation: report.formatValidation ? {
+        ok: report.formatValidation.ok,
+        fileCount: report.formatValidation.fileCount,
+        totalErrors: report.formatValidation.totalErrors,
+        refDanglingCount: report.formatValidation.refDanglingCount,
+      } : null,
+      artifacts: Object.fromEntries(
+        Object.entries(report.artifacts).map(([k, v]) => [k, {
+          fileName: v.fileName,
+          sizeBytes: v.sizeBytes,
+          valid: v.valid,
+          passed: v.passed,
+          checks: v.checks,
+          errors: v.errors,
+        }])
+      ),
+      exportManifestPath: report.exportManifestPath,
+      gatePassed: gateFailures.length === 0,
+      gateFailures,
+    }, null, 2));
+    if (gateFailures.length && !flags['allow-fail']) {
+      console.error(`GATE FAILED (export): ${gateFailures.join(', ')}`);
+      process.exit(2);
     }
     return;
   }
