@@ -142,4 +142,117 @@ test('PowerEDA Auditor generates topology-specific Pre-Fab Human Sign-Off Checkl
   assert.ok(hb.preFabChecklist.length >= 6);
   const hbMd = renderAuditMarkdown(hb);
   assert.ok(hbMd.includes('死区') && hbMd.includes('PGND'), 'Half-Bridge checklist should highlight dead-time and PGND/GND star isolation');
+  assert.ok(hbMd.includes('数据来源'), 'Markdown audit table must explicitly include data source provenance column');
+});
+
+test('PowerEDA Auditor fails closed (NEVER PASS or Infinity) when component electrical ratings are missing', () => {
+  const hbMissing = auditPowerDesign({
+    spec: { topology: 'halfbridge', vbusMin: 48, vbusNom: 80, vbusMax: 84, iout: 30, fswKHz: 25, layers: 4, copperOz: 2 },
+    parts: [
+      { ref: 'Q1', category: 'mosfet_n', supplierId: 'C7568999', name: 'UNKNOWN_FET', footprint: 'TO-220', ratings: {} },
+      { ref: 'Q2', category: 'mosfet_n', supplierId: 'C7568999', name: 'UNKNOWN_FET', footprint: 'TO-220', ratings: {} },
+      { ref: 'D4', category: 'tvs', supplierId: 'C2985029', name: 'SMCJ85A', footprint: 'SMC', ratings: {} },
+      { ref: 'RS1', category: 'shunt', supplierId: 'C2985675', name: 'SHUNT', footprint: '2512', ratings: {} },
+      { ref: 'J1', category: 'connector', supplierId: 'C98732', name: 'XT60', footprint: 'XT60', ratings: {} },
+      { ref: 'J2', category: 'connector', supplierId: 'C98732', name: 'XT60', footprint: 'XT60', ratings: {} },
+      { ref: 'R1', category: 'resistor', supplierId: 'C17675', name: 'R_BOOT', footprint: '0805', ratings: {} },
+      { ref: 'C1', category: 'capacitor', supplierId: 'C359209', name: 'BULK_CAP', footprint: 'TH', ratings: {} },
+    ],
+  });
+  for (const id of ['OVP-01', 'HB-01', 'HB-02', 'HB-03', 'HB-04', 'CAP-01']) {
+    const f = hbMissing.findings.find((x) => x.id === id);
+    assert.ok(f, `Expected ${id} finding`);
+    assert.notEqual(f.severity, 'PASS', `${id} MUST NOT pass when ratings are missing`);
+    assert.ok(!String(f.measured).includes('Infinity'), `${id} must never emit Infinity: ${f.measured}`);
+  }
+  assert.notEqual(hbMissing.summary.verdict, 'PASS');
+
+  // Missing Buck inductor Isat must also fail closed!
+  const buckMissingL = auditPowerDesign({
+    spec: { topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 2, fswKHz: 400, vref: 0.596 },
+    parts: [
+      { ref: 'U1', category: 'ic_buck', supplierId: 'C311983', name: 'TPS54302DDCR', footprint: 'SOT-23-6' },
+      { ref: 'L1', category: 'inductor', supplierId: 'C16853', name: 'UNKNOWN_L', footprint: '8040', ratings: {} },
+    ],
+  });
+  const mag = buckMissingL.findings.find((x) => x.id === 'MAG-01');
+  assert.ok(mag && mag.severity === 'WARNING', 'Missing inductor Isat must raise WARNING instead of skipping');
+});
+
+test('Buck Pro UVLO-01 catches 100k/10k startup failure at 10.5V, passes 100k/15k, and LDO-01 flags undefined postLdoIout', () => {
+  const badUvlo = auditPowerDesign({
+    spec: {
+      topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 2.5,
+      uvloDivider: true, postLdoVout: 3.3, // intentionally missing postLdoIout!
+    },
+    parts: [
+      { ref: 'U1', category: 'ic_buck', supplierId: 'C311983', name: 'TPS54302DDCR', footprint: 'SOT-23-6' },
+      { ref: 'R1', category: 'resistor', supplierId: 'C25803', name: '100k', footprint: 'R0603', ratings: { ohms: 100000 } },
+      { ref: 'R5', category: 'resistor', supplierId: 'C25804', name: '10k', footprint: 'R0603', ratings: { ohms: 10000 } },
+      { ref: 'U2', category: 'ic_ldo', supplierId: 'C6186', name: 'AMS1117-3.3', footprint: 'SOT-223' },
+    ],
+  });
+  const uvloBad = badUvlo.findings.find((x) => x.id === 'UVLO-01');
+  assert.ok(uvloBad && uvloBad.severity === 'CRITICAL', `100k/10k at 10.5V must be CRITICAL, got ${uvloBad?.severity}`);
+  const ldoMissing = badUvlo.findings.find((x) => x.id === 'LDO-01');
+  assert.ok(ldoMissing && ldoMissing.severity === 'WARNING', 'Missing postLdoIout must emit WARNING on LDO-01');
+
+  const goodUvlo = auditPowerDesign({
+    spec: {
+      topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 2.5,
+      uvloDivider: true, postLdoVout: 3.3, postLdoIout: 0.3, layers: 4,
+    },
+    parts: [
+      { ref: 'U1', category: 'ic_buck', supplierId: 'C311983', name: 'TPS54302DDCR', footprint: 'SOT-23-6' },
+      { ref: 'R1', category: 'resistor', supplierId: 'C25803', name: '100k', footprint: 'R0603', ratings: { ohms: 100000 } },
+      { ref: 'R5', category: 'resistor', supplierId: 'C22809', name: '15k', footprint: 'R0603', ratings: { ohms: 15000 } },
+      { ref: 'U2', category: 'ic_ldo', supplierId: 'C6186', name: 'AMS1117-3.3', footprint: 'SOT-223' },
+    ],
+  });
+  const uvloOk = goodUvlo.findings.find((x) => x.id === 'UVLO-01');
+  assert.ok(uvloOk && uvloOk.severity === 'PASS', `100k/15k at 10.5V should pass UVLO-01, got ${JSON.stringify(uvloOk)}`);
+  const ldoOk = goodUvlo.findings.find((x) => x.id === 'LDO-01');
+  assert.ok(ldoOk && ldoOk.severity === 'PASS', `3.3V@0.3A LDO should pass LDO-01, got ${JSON.stringify(ldoOk)}`);
+});
+
+test('Dangling POURED records trigger FMT-01 WARNING and pruneDanglingPouredRecords removes them cleanly', () => {
+  const os = require('os');
+  const { pruneDanglingPouredRecords } = require('../lib/pcb/pipeline');
+  const { analyzeEpcb2Geometry } = require('../lib/audit/epcb-parser');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'powereda-pour-'));
+  const pcbDir = path.join(tmpDir, 'pcb');
+  fs.mkdirSync(pcbDir, { recursive: true });
+  const epcb = path.join(pcbDir, 'PCB1.epcb2');
+  const sample = [
+    '{"type":"DOCHEAD","ticket":1}||{"docType":"PCB","uuid":"testpcb"}|',
+    '{"type":"POUR","ticket":2,"id":"old_pour"}||{"netName":"GND","layerId":2,"path":[[0,0,"L",100,0,100,100,0,100,0,0]]}|',
+    '{"type":"POURED","ticket":3,"id":"[\\"POURED\\",\\"old_pour\\"]"}||{"pourFill":[]}|',
+    '{"type":"POUR","ticket":4,"id":"old_pour"}|||',
+    '{"type":"POUR","ticket":5,"id":"new_pour"}||{"netName":"GND","layerId":2,"path":[[0,0,"L",100,0,100,100,0,100,0,0]]}|',
+    '{"type":"POURED","ticket":6,"id":"[\\"POURED\\",\\"new_pour\\"]"}||{"pourFill":[]}|',
+  ].join('\n') + '\n';
+  fs.writeFileSync(epcb, sample, 'utf8');
+
+  const before = analyzeEpcb2Geometry(epcb);
+  assert.equal(before.danglingPouredCount, 1);
+  const repBefore = auditPowerDesign({
+    spec: { topology: 'ldo', vinMin: 4.5, vinNom: 5, vinMax: 5.5, vout: 3.3, iout: 0.2 },
+    eprj3Path: tmpDir,
+  });
+  const fmtBefore = repBefore.findings.find((f) => f.id === 'FMT-01');
+  assert.ok(fmtBefore && fmtBefore.severity === 'WARNING', 'Dangling POURED must trigger FMT-01 WARNING');
+
+  const res = pruneDanglingPouredRecords(epcb);
+  assert.equal(res.prunedCount, 1);
+  const after = analyzeEpcb2Geometry(epcb);
+  assert.equal(after.danglingPouredCount, 0);
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('Shared validatePowerSpec rejects physically inconsistent power specs', () => {
+  const { validatePowerSpec } = require('../lib/calc');
+  assert.throws(() => validatePowerSpec({ topology: 'buck', vinMin: 4, vinNom: 12, vinMax: 15, vout: 5, iout: 2 }), /vinMin/);
+  assert.throws(() => validatePowerSpec({ topology: 'buck', vinMin: 16, vinNom: 12, vinMax: 15, vout: 5, iout: 2 }), /输入电压范围/);
+  assert.throws(() => validatePowerSpec({ topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 2, layers: 3 }), /layers/);
+  assert.throws(() => validatePowerSpec({ topology: 'halfbridge', vbusMin: 90, vbusNom: 80, vbusMax: 84, iout: 30 }), /母线电压范围/);
 });

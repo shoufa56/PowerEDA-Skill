@@ -15,7 +15,7 @@ description: >-
 
 # PowerEDA-Skill：电源设计、裕量审查与增量改版 Agent Skill
 
-> `#嘉立创EDA AI生态热身赛` · 版本 `v0.6.2`  
+> `#嘉立创EDA AI生态热身赛` · 版本 `v0.6.3`  
 > **官方 EDA 接入协议来源**：基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，V4.1.70+，推荐 V4.1.120+；零第三方 `.eext` 插件与外部 MCP）。
 
 本 Skill 用于指导任意主流大模型 / Agent 宿主（Antigravity、Codex、Claude Code、Cursor、Trae、QoderWork 等）调用 `PowerEDA-Skill` 工具链与嘉立创 EDA 专业版官方 CLI，完成从自然语言电源需求到可打样 `.eprj3` 工程的设计、审查与改版闭环。
@@ -31,7 +31,7 @@ description: >-
    - **零锐角 / 135° 倒角 / 90° 垂直 T 接确定性布线**：强制启用 `strictNoAcute` 路由、轴向正交进出焊盘、90° 垂直主干 T 接与精确中心 GND 打孔，确保 **`PCB-03` 实测 0 锐角拐点、0 锐角 T 接、0 非 45° 歪斜线头**；
    - **TI EVM 级紧凑模块化布局 + 圆角板框 + 多区实心覆铜岛**：`R=2.0mm` 圆角板框 + 4 颗对称 M3 安装孔；确保全部相邻器件实体最小间距 `≥ 35mil` 并自动归正水平丝印与工业铭牌；顶层按优先级灌注功率铜皮岛 + 整板 `GND_TOP_POUR`，2 层板底层整板实心 `GND`（整流板交流初级侧强制物理禁铜隔离），4 层板自动生成 `IN1_GND` 完整参考地平面 + `IN2_PWR` 倒角互不重叠电源铜岛；
    - **远端凯尔文反馈取样 + 散热与屏蔽过孔阵**：`R2` 反馈采样严格取自最末级输出滤波电容（远离电感 `L1`）；配贴身散热过孔阵、高电流电容双 GND 回流过孔与沿板边均匀 GND 屏蔽缝合过孔（Via Fence）。
-4. **先算再画，画完必审，且「ERC/DRC 0 报错 ≠ 可直接打板」**：每个工程生成后必须运行 `audit` 解析真实落盘 `.esch2`/`.epcb2` 器件与铜皮（含 `BOM-01`、`MAG-01`、`CAP-01`、`OVP-01/02`、`PCB-01/02/03`、`DFM-01`、`EMI-01/02/03`、`GND-01`、`HB-01~04`、`EDA-01` 等 17+ 项），支持直接审查任意第三方独立 `.eprj3` 工程；视觉验证统一用 `node scripts/desktop-capture.js` 抓拍本机嘉立创桌面端真图，并向用户交付**按拓扑动态生成的「发板前人工必核 6 项重点清单」**。
+4. **先算再画，画完必审，Fail-Closed 且「ERC/DRC 0 报错 ≠ 可直接打板」**：所有 CLI 命令内置共享规格校验（`validatePowerSpec`）与**机器可执行退出码门槛（未过门禁自动返回退出码 `2`）**；每个工程生成后必须运行 `audit` 解析真实落盘 `.esch2`/`.epcb2`（含 `FMT-01` 悬空铺铜检查、`BOM-01`、`MAG-01`、`CAP-01`、`OVP-01/02`、`UVLO-01`、`LDO-01`、`PCB-01/02/03`、`DFM-01`、`EMI-01/02/03`、`GND-01`、`HB-01~04`、`EDA-01`，**缺失器件额定值一律 fail-closed 判待核验/告警，严禁静默 PASS**），并标注每项指标的数据来源（`实测(.epcb2)` / `实测(EDA DRC)` / `计算推算` / `有条件估算`）与按拓扑动态生成的「发板前人工必核 6 项重点清单」。
 5. **增量改版锁定未受影响约束**：需求变更（如电流 `2A→3A` 或输出电压 `5V→3.3V`）必须调用 `revise`，在原 `.eprj3` 上精准替换受影响器件（自动引脚微桥接、同步刷新原理图参数与标题栏）、联动重布并输出改版前后量化对比。
 6. **尊重用户桌面窗口**：严禁关闭或覆盖 `origin === "user"` 的已打开工程窗口；新建验证工程使用独立命名。
 
@@ -64,7 +64,7 @@ description: >-
 | `layers` / `copperOz` | `buck`, `halfbridge` | 可选 | PCB 层数（`2` 或 `4`，4 层自动生成 `IN1_GND` + `IN2_PWR` 内电层）与铜厚（oz） | `4` / `2` |
 | `reversePolarityMosfet` | `buck` | 可选 | 启用主动 P-MOSFET 防反接驱动（`AOD4185` + `BZT52C12` 12V 稳压管 + `100kΩ`） | `true` |
 | `uvloDivider` / `powerLed` | `buck` | 可选 | 启用硬件 UVLO 使能分压（`R1/R5`）与输出电源状态指示灯 | `true` / `true` |
-| `postLdoVout` / `postLdoIout` | `buck` | 可选 | 级联后级低噪 LDO（如 `3.3V / 0.5A` `AMS1117-3.3` + 独立 `XH2.54` 端子） | `3.3` / `0.5` |
+| `postLdoVout` / `postLdoIout` | `buck` | 可选 | 级联后级低噪 LDO（如 `3.3V / 0.3A` `AMS1117-3.3` + 独立 `XH2.54` 端子；须明确 `postLdoIout` 否则 `LDO-01` 判待核验） | `3.3` / `0.3` |
 | `vbusMin` / `vbusNom` / `vbusMax` | `halfbridge` | ✅ | 半桥高压直流母线最小 / 标称 / 最大电压（V） | `48` / `80` / `84` |
 | `vccDrive` / `deadTimeMinNs` | `halfbridge` | 可选 | 驱动供电电压（V，默认 `12`）与 MCU 死区保护要求（ns，默认 `600`） | `12` / `600` |
 | `vinMin` / `vinNom` / `vinMax` | `buck`, `boost`, `ldo` | ✅ | 输入电压最小 / 标称 / 最大（V） | `10.5` / `12.0` / `15.0` |
@@ -93,8 +93,8 @@ description: >-
 // 4) LDO (5V -> 3.3V / 0.5A)
 { "topology": "ldo", "vinMin": 4.5, "vinNom": 5, "vinMax": 5.5, "vout": 3.3, "iout": 0.5 }
 
-// 5) 4-Layer Dual-Rail Buck Pro (12V -> 5V/2.5A + P-MOS Reverse-Polarity + UVLO + 3.3V Post-LDO)
-{ "topology": "buck", "vinMin": 10.5, "vinNom": 12, "vinMax": 15, "vout": 5, "iout": 2.5, "fswKHz": 400, "vref": 0.596, "layers": 4, "reversePolarityMosfet": true, "uvloDivider": true, "powerLed": true, "postLdoVout": 3.3, "postLdoIout": 0.5 }
+// 5) 4-Layer Dual-Rail Buck Pro (12V -> 5V/2.5A + P-MOS Reverse-Polarity + UVLO + 3.3V/0.3A Post-LDO)
+{ "topology": "buck", "vinMin": 10.5, "vinNom": 12, "vinMax": 15, "vout": 5, "iout": 2.5, "fswKHz": 400, "vref": 0.596, "layers": 4, "reversePolarityMosfet": true, "uvloDivider": true, "powerLed": true, "postLdoVout": 3.3, "postLdoIout": 0.3 }
 
 // 6) 4-Layer 2oz Industrial Half-Bridge Driver (80V / 30A EG2106 + Dual 150V/100A MOSFETs)
 { "topology": "halfbridge", "vbusMin": 48, "vbusNom": 80, "vbusMax": 84, "iout": 30, "fswKHz": 25, "vccDrive": 12, "layers": 4, "copperOz": 2, "taMaxC": 50 }

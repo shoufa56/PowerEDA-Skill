@@ -6,6 +6,7 @@
   "reversePolarityMosfet": true,
   "uvloDivider": true,
   "postLdoVout": 3.3,
+  "postLdoIout": 0.3,
   "vinMin": 10.5,
   "vinNom": 12,
   "vinMax": 15,

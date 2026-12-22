@@ -1,5 +1,5 @@
 {
-  "name": "PowerEDA-HalfBridge-80V30A-REV3",
+  "name": "PowerEDA-HalfBridge-80V30A-REV4",
   "topology": "halfbridge",
   "layers": 4,
   "copperOz": 2,

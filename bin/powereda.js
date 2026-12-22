@@ -3,7 +3,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const { calculatePowerDesign, renderCalculationMarkdown } = require('../lib/calc');
+const pkg = require('../package.json');
+const { calculatePowerDesign, renderCalculationMarkdown, validatePowerSpec } = require('../lib/calc');
 const { EdaClient } = require('../lib/eda/client');
 const { generatePowerSchematic } = require('../lib/schematic/builder');
 const { routePowerPcb } = require('../lib/pcb/pipeline');
@@ -26,15 +27,15 @@ function parseArgs(argv) {
 }
 
 function usage() {
-  console.log(`PowerEDA-Skill CLI v0.5.0
+  console.log(`PowerEDA-Skill CLI v${pkg.version}
 
 Usage:
   node bin/powereda.js detect
   node bin/powereda.js calc     --spec <spec.json> [--out <calc.json>] [--md <calc.md>]
-  node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless | --live-ui]
-  node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d]
-  node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>]
-  node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d]
+  node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless | --live-ui] [--allow-fail]
+  node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--allow-fail]
+  node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>] [--strict | --allow-fail]
+  node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--allow-fail]
   node bin/powereda.js help
 `);
 }
@@ -81,6 +82,11 @@ async function main() {
       keepOpen: Boolean(flags['keep-open']),
     });
     const v = manifest.schematicVerification;
+    const gateFailures = [];
+    if (v.wireErrors && v.wireErrors.length > 0) gateFailures.push(`wireErrors=${v.wireErrors.length}`);
+    if (v.overlapCount > 0) gateFailures.push(`overlapCount=${v.overlapCount}`);
+    if (v.drcErrorCount > 0) gateFailures.push(`drcErrorCount=${v.drcErrorCount}`);
+    if (v.outOfSheetCount > 0) gateFailures.push(`outOfSheetCount=${v.outOfSheetCount}`);
     console.log(JSON.stringify({
       projectName: manifest.projectName,
       eprj3Path: manifest.eprj3Path,
@@ -94,7 +100,13 @@ async function main() {
       drcErrorCount: v.drcErrorCount,
       outOfSheetCount: v.outOfSheetCount,
       nets: v.nets,
+      gatePassed: gateFailures.length === 0,
+      gateFailures,
     }, null, 2));
+    if (gateFailures.length && !flags['allow-fail']) {
+      console.error(`GATE FAILED (generate): ${gateFailures.join(', ')}`);
+      process.exit(2);
+    }
     return;
   }
   if (cmd === 'route') {
@@ -109,11 +121,25 @@ async function main() {
       keepOpen: Boolean(flags['keep-open'] || flags['live-ui']),
       open3d: Boolean(flags['preview-3d']),
     });
+    const gateFailures = [];
+    const failedConns = report.routingMetrics?.failedConnections || [];
+    const acuteCnt = report.routingMetrics?.routingQuality?.totalAcuteCount || 0;
+    const oddCnt = report.routingMetrics?.routingQuality?.oddAngleCount || 0;
+    const collisions = report.bodyClearanceVerification?.collisionCount || 0;
+    const dangling = report.formatIntegrity?.remainingDangling || 0;
+    if (failedConns.length > 0) gateFailures.push(`failedConnections=${failedConns.length}`);
+    if ((report.edaVerification?.ratlinesTotal ?? 0) > 0) gateFailures.push(`ratlinesTotal=${report.edaVerification.ratlinesTotal}`);
+    if ((report.edaVerification?.drcCount ?? 0) > 0) gateFailures.push(`drcCount=${report.edaVerification.drcCount}`);
+    if (collisions > 0) gateFailures.push(`collisionCount=${collisions}`);
+    if (acuteCnt > 0) gateFailures.push(`acuteAngles=${acuteCnt}`);
+    if (oddCnt > 0) gateFailures.push(`oddAngles=${oddCnt}`);
+    if (dangling > 0) gateFailures.push(`danglingPoured=${dangling}`);
     console.log(JSON.stringify({
       projectName: report.projectName,
       routingEngine: report.routingEngine,
       placedComponentCount: report.placedComponentCount,
       routingMetrics: report.routingMetrics,
+      formatIntegrity: report.formatIntegrity,
       edaVerification: {
         createdLines: report.edaVerification.createdLines,
         createdVias: report.edaVerification.createdVias,
@@ -123,7 +149,13 @@ async function main() {
         drcSummary: report.edaVerification.drcSummary,
       },
       pcbReportPath: report.pcbReportPath,
+      gatePassed: gateFailures.length === 0,
+      gateFailures,
     }, null, 2));
+    if (gateFailures.length && !flags['allow-fail']) {
+      console.error(`GATE FAILED (route): ${gateFailures.join(', ')}`);
+      process.exit(2);
+    }
     return;
   }
   if (cmd === 'audit') {
@@ -149,6 +181,7 @@ async function main() {
       title = `PowerEDA 电源专项审查报告 — ${m.projectName}`;
     } else if (flags.eprj3 && flags.spec) {
       const spec = JSON.parse(fs.readFileSync(flags.spec, 'utf8'));
+      validatePowerSpec(spec);
       auditInput = { spec, eprj3Path: flags.eprj3 };
       title = `PowerEDA 独立工程审查报告 — ${path.basename(flags.eprj3)}`;
     } else {
@@ -166,6 +199,16 @@ async function main() {
       fs.writeFileSync(flags.md, md, 'utf8');
     }
     if (!flags.quiet) process.stdout.write(md);
+    if (!flags.fixture && !flags['allow-fail']) {
+      if (report.summary.critical > 0) {
+        console.error(`GATE FAILED (audit): ${report.summary.critical} CRITICAL findings (verdict=${report.summary.verdict})`);
+        process.exit(2);
+      }
+      if (flags.strict && report.summary.warning > 0) {
+        console.error(`GATE FAILED (audit --strict): ${report.summary.warning} WARNING findings (verdict=${report.summary.verdict})`);
+        process.exit(2);
+      }
+    }
     return;
   }
   if (cmd === 'revise') {
@@ -174,6 +217,7 @@ async function main() {
     }
     const manifest = JSON.parse(fs.readFileSync(flags.manifest, 'utf8'));
     const newSpec = JSON.parse(fs.readFileSync(flags['new-spec'], 'utf8'));
+    validatePowerSpec(newSpec);
     const outDir = flags['out-dir'] ? path.resolve(flags['out-dir']) : path.dirname(path.resolve(flags.manifest));
     const eco = await revisePowerProject({
       manifest,
@@ -186,6 +230,15 @@ async function main() {
     });
     process.stdout.write(renderEcoMarkdown(eco));
     console.log('\nECO Report JSON:', eco.ecoJsonPath);
+    const ecoGateFailures = [];
+    if ((eco.afterAudit?.summary?.critical ?? 0) > 0) ecoGateFailures.push(`afterAudit.critical=${eco.afterAudit.summary.critical}`);
+    if ((eco.pcbReport?.edaVerification?.ratlinesTotal ?? 0) > 0) ecoGateFailures.push(`ratlines=${eco.pcbReport.edaVerification.ratlinesTotal}`);
+    if ((eco.pcbReport?.edaVerification?.drcCount ?? 0) > 0) ecoGateFailures.push(`drc=${eco.pcbReport.edaVerification.drcCount}`);
+    if ((eco.pcbReport?.bodyClearanceVerification?.collisionCount ?? 0) > 0) ecoGateFailures.push(`collisions=${eco.pcbReport.bodyClearanceVerification.collisionCount}`);
+    if (ecoGateFailures.length && !flags['allow-fail']) {
+      console.error(`GATE FAILED (revise): ${ecoGateFailures.join(', ')}`);
+      process.exit(2);
+    }
     return;
   }
   throw new Error(`Unknown command: ${cmd}`);
