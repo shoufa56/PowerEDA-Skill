@@ -33,7 +33,7 @@ function runStep(title, cmd, args) {
 }
 
 const summary = [];
-summary.push(runStep('Unit Tests (38 specs)', process.execPath, ['--test', 'test/calc.test.js', 'test/parts.test.js', 'test/router.test.js', 'test/audit.test.js', 'test/rules_and_wiring.test.js', 'test/parser_and_eco.test.js', 'test/halfbridge_and_pro.test.js', 'test/export-format.test.js']));
+summary.push(runStep('Unit Tests (39 specs)', process.execPath, ['--test', 'test/calc.test.js', 'test/parts.test.js', 'test/router.test.js', 'test/audit.test.js', 'test/rules_and_wiring.test.js', 'test/parser_and_eco.test.js', 'test/halfbridge_and_pro.test.js', 'test/export-format.test.js']));
 summary.push(runStep('Case 1 Calc (Buck 12V->5V/2A)', process.execPath, ['bin/powereda.js', 'calc', '--spec', 'examples/case1-buck-12v-5v-2a/spec.json', '--out', 'out/verify/case1_calc.json', '--quiet']));
 summary.push(runStep('Case 2 Calc (Boost 5V->12V/0.5A)', process.execPath, ['bin/powereda.js', 'calc', '--spec', 'examples/case2-boost-5v-12v-0.5a/spec.json', '--out', 'out/verify/case2_calc.json', '--quiet']));
 summary.push(runStep('Case 3 Calc (Rectifier AC7.5V->DC5V)', process.execPath, ['bin/powereda.js', 'calc', '--spec', 'examples/case3-rectifier-ac9v-dc5v/spec.json', '--out', 'out/verify/case3_calc.json', '--quiet']));
