@@ -3,9 +3,9 @@
 > **参赛话题**：`#嘉立创EDA AI生态热身赛`  
 > **参赛赛道**：AI Agent 赛道（Agent Skill）  
 > **官方 EDA 接入协议**：直接基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，遵循 `doctor` / `mode` / `open` / `session` / `invoke --code-file` / `doc` / `format validate` 协议，无需第三方 MCP）  
-> **实测验证环境**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js v22（零第三方依赖）· 版本 `v0.6.3`
+> **实测验证环境**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js v22（零第三方依赖）· 版本 `v0.7.0`
 
-面向电源硬件工程师的跨模型开源 **Agent Skill**，直连嘉立创 EDA 专业版官方内置 CLI（`lceda-pro`）与 `.eprj3` 文件夹工程（**零第三方 `.eext` 插件、零外部 MCP、零 npm 依赖**），支持 **2 层 / 4 层（`TOP / IN1_GND / IN2_PWR / BOT_GND`）工业级电源板设计**，覆盖 **Buck、四层防反接+UVLO+双路 Buck Pro、Boost、单相桥式整流、LDO 及 80V/30A 2.4kW 四层 2oz 工业半桥驱动板（EG2106 + 双 150V/100A MOSFET）**，打通 **「自然语言轻量对齐 → 电气参数计算 → 立创商城真实封装选型 → 规范真连线原理图生成 → 电源分级 DRC（含 `device2device`）与零锐角自定义四层 PCB 布局布线（禁用自动布线）→ 17+ 项真实 `.epcb2` 专项审查（含 `PCB-03` 防锐角 + 发板前人工必核清单）→ 嘉立创桌面端逐层真图自检 → 需求变更增量改版（ECO）复验」** 完整工程闭环。
+面向电源硬件工程师的跨模型开源 **Agent Skill**，直连嘉立创 EDA 专业版官方内置 CLI（`lceda-pro`）与 `.eprj3` 文件夹工程（**零第三方 `.eext` 插件、零外部 MCP、零 npm 依赖**），支持 **2 层 / 4 层（`TOP / IN1_GND / IN2_PWR / BOT_GND`）工业级电源板设计**，覆盖 **Buck、四层防反接+UVLO+双路 Buck Pro、Boost、单相桥式整流、LDO 及 80V/30A 2.4kW 四层 2oz 工业半桥驱动板（EG2106 + 双 150V/100A MOSFET）**，打通 **「自然语言轻量对齐 → 电气参数计算 → 立创商城真实封装选型 → 规范真连线原理图生成 → 电源分级 DRC（含 `device2device`）与零锐角自定义四层 PCB 布局布线（禁用自动布线）→ 18+ 项真实 `.epcb2` 焊盘级专项审查（含 `FMT-01/02` 官方格式校验、`PCB-03` 防锐角 + 发板前人工必核清单）→ 嘉立创桌面端逐层真图自检 → 一键制造资料导出（Gerber/BOM/PnP/3D STEP + 产物完整性核验）→ 需求变更增量改版（ECO）复验」** 完整工程闭环。
 
 ---
 
@@ -35,17 +35,17 @@
 | 旗舰四层工程 | 嘉立创桌面端原理图 | 顶层布线与铜皮岛 (`Top Layer`) | 内电层 2 电源平面 (`IN2_PWR`, Layer 16) | 实测闭环指标 |
 |---|---|---|---|---|
 | **案例 6：80V/30A 工业半桥驱动板 REV4**<br>（EG2106 + 双 150V/100A MOSFET + 4×2512 合金采样 + 60A XT60 + 4 层 2oz） | ![Half-Bridge REV4 Schematic](docs/previews/hb_rev4_real_sch.png) | ![Half-Bridge REV4 Top](docs/previews/hb_rev4_real_pcb_top.png) | ![Half-Bridge REV4 IN2](docs/previews/hb_rev4_real_pcb_in2_pwr.png) | **114.3×70.1mm 4 层 2oz · 41 颗立创实测器件 · 0 飞线 · 0 DRC · 0 格式警告（0 悬空 `POURED`） · 0 CRITICAL**（16/17 PASS + 1 `THM-01` 有条件外置散热器估算 `WARNING`；独立 `.eprj3` 14/15 + 1 `THM-01`，**双报告口径 100% 一致**）<br>修复旧版 REV2 全部 10 颗错贴 C 编号、100V 管雪崩击穿、18A 端子过载、4.5W 采样过热及 3 处 TO-220 叠压；**0 锐角走线 · 0 非 45° 斜线（`PCB-03` PASS）**，**高压区实测最小间距 `27.8mil` / 同层铜岛 `40mil`（≥ `23mil` `PCB-02` PASS）**，**14 区四层铺铜**（量化双层 2oz 并联载流 + 66 颗 GND/PGND 过孔含 36 颗板内热区过孔）+ **0 叠压（最小 `50.7mil`）** |
-| **案例 5：四层双路 Buck Pro**<br>（防反接 P-MOSFET `AOD4185` + `100k/15k` 硬件 UVLO + `5V/2.5A` Buck + `3.3V/0.3A` 低噪后级 LDO） | ![Buck 4L Pro Schematic](docs/previews/buck4l_pro_real_sch.png) | ![Buck 4L Pro Top](docs/previews/buck4l_pro_real_pcb_top.png) | ![Buck 4L Pro IN2](docs/previews/buck4l_pro_real_pcb_in2_pwr.png) | **90.4×39.1mm 4 层 · 27 颗立创实测器件 · 0 飞线 · 0 DRC · 0 格式警告（0 悬空 `POURED`） · `--strict` 全绿（Manifest 21/21 PASS / 独立 `.eprj3` 19/19 PASS）**<br>**`UVLO-01` 实测 `100k/15k`（10.5V 下 `V_EN=1.37V ≥ 1.28V` 可靠启机）** + **`LDO-01` `3.3V/0.3A` 压差与热裕量全核验** + **0 锐角走线（`PCB-03` PASS）** + **13 区四层铺铜**（底层实心 `GND` 且 **0 条非 GND 走线**）+ **51 颗 GND 过孔（23 颗板内热区）** + 超短 `FB=9.3mm` (`SW↔FB=84.8mil`) + **0 叠压（最小 `40.1mil`）** |
+| **案例 5：四层双路 Buck Pro**<br>（防反接 P-MOSFET `AOD4185` + `100k/15k` 硬件 UVLO + `5V/2.5A` Buck + `3.3V/0.3A` 低噪后级 LDO） | ![Buck 4L Pro Schematic](docs/previews/buck4l_pro_real_sch.png) | ![Buck 4L Pro Top](docs/previews/buck4l_pro_real_pcb_top.png) | ![Buck 4L Pro IN2](docs/previews/buck4l_pro_real_pcb_in2_pwr.png) | **90.4×39.1mm 4 层 · 27 颗立创实测器件 · 0 飞线 · 0 DRC · 0 格式错误（`FMT-01/02` 全绿） · `--strict` 全绿（22/22 PASS）**<br>**`UVLO-01` 实测 `100k/15k`（10.5V 下 `V_EN=1.37V ≥ 1.28V` 可靠启机）** + **`LDO-01` `3.3V/0.3A` 压差与热裕量全核验** + **0 锐角走线（`PCB-03` PASS）** + **焊盘级实测 `线↔焊盘=13.1mil` / `同层铜岛=17mil`** + **13 区四层铺铜**（底层实心 `GND` 且 **0 条非 GND 走线**）+ **0 叠压（最小 `40.1mil`）** + 实测一键导出 Gerber/BOM/PnP/3D STEP 全通过 |
 
 ### 基础拓扑与 ECO 增量改版对照（v4 缺陷自检 → Master 终版）
 
 | 案例与阶段 | 嘉立创桌面端实测原理图 | 嘉立创桌面端实测 PCB | 关键实测指标（原生 `PCB_Drc` + `getPrimitivesBBox`） |
 |---|---|---|---|
 | **优化前实机自检（v4）** | ![Buck Before Schematic](docs/previews/buck_before_real_sch.png) | ![Buck Before PCB](docs/previews/buck_before_real_pcb.png) | **自检暴露真问题**：原理图压入 A4 标题栏、导线蓝字重影 (`SSW`/`ENN`/`VIN×8`)；PCB 存在 **4 对真实封装叠压** (`C6↔J2` 叠 65.9mil、`F1↔J1` 叠 35.5mil、`C3↔U1`、`D1↔F1`) 且丝印旋转压焊盘、缺可见大面积铜皮岛 |
-| **案例 1：Buck 12V→5V / 2A（Master V10）** | ![Buck Master Schematic](docs/previews/buck_master_real_sch.png) | ![Buck Master PCB](docs/previews/buck_master_real_pcb.png) | **66.0×32.0mm 圆角 · 0 飞线 · 0 DRC · 16/16 全部 PASS**<br>**5 区实心覆铜岛**（顶层 `VIN`/`SW`/`VOUT`/`GND` + 底层 `GND`），**48 颗过孔**（20 热过孔 + 20 板边屏蔽过孔），**0 叠压**（最小间距 `49.5mil / 1.26mm`），**0 条底层非 GND 走线**，`R2` 末级电容凯尔文取样，`SW↔FB=84.8mil` |
-| **案例 1 ECO：2A → 3A 增量改版（Master V10）** | 锁定 12 器件，原位升级 `L1(SWPA8040S100MT)` + `C4/C5(1206 22uF)` | ![Buck ECO Master PCB](docs/previews/buck_eco_master_real_pcb.png) | **0 飞线 · 0 DRC · 0 叠压 (`49.5mil`) · `CRITICAL` 从 2 → 0**<br>`SW/VOUT` 自动加粗至 **`60mil`**、`VIN=40mil`，5 区铜皮岛重灌 100% 合规，**0 条底层非 GND 走线**，1206 跨封装升级间距充裕 |
-| **案例 2：Boost 5V→12V / 0.5A（Master V11）** | ![Boost Master Schematic](docs/previews/boost_master_real_sch.png) | ![Boost Master PCB](docs/previews/boost_master_real_pcb.png) | **61.5×32.0mm 圆角 · 0 飞线 · 0 DRC · 0 `CRITICAL`（15/16 PASS）**<br>**5 区实心覆铜岛 + 36 颗过孔**，**0 条底层非 GND 走线**，**0 叠压**（最小间距 **`55.4mil / 1.41mm`**），`VIN=40mil`, `SW=30mil`, `VOUT=24mil`，`R2` 末级电容凯尔文取样，`SW↔FB=50.0mil` |
-| **案例 3：整流 AC7.5V → DC5V（Master V10）** | ![Rectifier Master Schematic](docs/previews/rect_master_real_sch.png) | ![Rectifier Master PCB](docs/previews/rect_master_real_pcb.png) | **80.3×37.1mm 圆角 · 0 飞线 · 0 DRC · 13/13 全部 PASS**<br>**左黑右绿真实 AC/DC 物理隔离禁铜区 + 丝印警戒线**，**4 区覆铜岛**（顶层 `VRECT` + `VOUT` SOT-223 大散热铜皮 + DC 侧顶/底 `GND`）+ **35 颗过孔**，**0 条底层非 GND 走线**，**0 叠压**（最小间距 `44.5mil / 1.13mm`） |
+| **案例 1：Buck 12V→5V / 2A（v0.7.0）** | ![Buck Master Schematic](docs/previews/buck_master_real_sch.png) | ![Buck Master PCB](docs/previews/buck_master_real_pcb.png) | **66.0×32.0mm 圆角 · 0 飞线 · 0 DRC · 0 锐角 · 0 格式错误 · 20/20 全绿 PASS**<br>**6 区实心覆铜岛**（顶层 `VIN`/`SW`/`VOUT` 铜岛间距 `17mil` + `GND` + 底层 `GND`），**38 颗过孔**，**0 叠压**（最小间距 `54.5mil / 1.38mm`），**0 条底层非 GND 走线**，`R2` 末级电容凯尔文取样，`SW↔FB=84.8mil` |
+| **案例 1 ECO：2A → 3A 增量改版（v0.7.0）** | 锁定 12 器件，原位升级 `L1(SWPA8040S100MT)` + `C4/C5(1206 22uF)` | ![Buck ECO Master PCB](docs/previews/buck_eco_master_real_pcb.png) | **0 飞线 · 0 DRC · 0 锐角 · 0 叠压 · 0 格式错误 · `CRITICAL` 从 2 → 0**<br>`SW/VOUT` 自动加粗至 **`60mil`**、`VIN=40mil`，铜皮岛重灌 100% 合规且通过 `FMT-01/02` 官方格式校验，**0 条底层非 GND 走线**，1206 跨封装升级间距充裕 |
+| **案例 2：Boost 5V→12V / 0.5A（v0.7.0）** | ![Boost Master Schematic](docs/previews/boost_master_real_sch.png) | ![Boost Master PCB](docs/previews/boost_master_real_pcb.png) | **61.5×32.0mm 圆角 · 0 飞线 · 0 DRC · 0 锐角 · 0 格式错误 · 0 `CRITICAL`（18/20 PASS）**<br>**5 区实心覆铜岛 + 36 颗过孔**，**0 条底层非 GND 走线**，**0 叠压**，`VIN=40mil`, `SW=30mil`, `VOUT=24mil`，`R2` 末级电容凯尔文取样，`SW↔FB=50.0mil` |
+| **案例 3：整流 AC7.5V → DC5V（v0.7.0）** | ![Rectifier Master Schematic](docs/previews/rect_master_real_sch.png) | ![Rectifier Master PCB](docs/previews/rect_master_real_pcb.png) | **80.3×37.1mm 圆角 · 0 飞线 · 0 DRC · 0 锐角 · 0 格式错误 · 16/16 全绿 PASS**<br>**左黑右绿真实 AC/DC 物理隔离禁铜区 + 丝印警戒线**，**4 区覆铜岛**（顶层 `VRECT` + `VOUT` SOT-223 大散热铜皮 + DC 侧顶/底 `GND`）+ **35 颗过孔**，**0 条底层非 GND 走线**，**0 叠压**（最小间距 `44.5mil / 1.13mm`） |
 
 ---
 
@@ -83,11 +83,11 @@
 
 | 序号 | 立项目标维度 | 验收标准 | 完成状态 | 实测核验依据 |
 |---|---|---|---|---|
-| 1 | 电源参数计算引擎 | 支持 Buck、Boost、LDO、单相桥式整流滤波及 80V/30A 工业半桥驱动，输出电感/饱和电流、纹波、E96 分压、UVLO 启机阈值、后级 LDO 压差热裕量、DC-Bias、过压、条件热降额及 IPC-2152 线宽约束 | ✅ 已完成 | `npm test`（34/34 项单元测试全通过，含共享 `validatePowerSpec`） |
+| 1 | 电源参数计算引擎 | 支持 Buck、Boost、LDO、单相桥式整流滤波及 80V/30A 工业半桥驱动，输出电感/饱和电流、纹波、E96 分压、UVLO 启机阈值、后级 LDO 压差热裕量、DC-Bias、过压、条件热降额及 IPC-2152 线宽约束 | ✅ 已完成 | `npm test`（39/39 项单元测试全通过，含共享 `validatePowerSpec`） |
 | 2 | 立创商城真实封装选型 | 拒绝 `C99` 伪编号与无封装器件，100% 采用立创商城实测带封装料号并导出 BOM | ✅ 已完成 | `test/parts.test.js` + 全案例实测 `BOM-01` 100% 合规 |
 | 3 | 规范 `.eprj3` 真连线原理图生成 | 正交母线 + T 型节点 + 功能区框 + 避让 A4 标题栏 + 无分段重影文字 + 预期网表闭环核验 | ✅ 已完成 | 全部工程均经桌面端 2200px 真图复核，`wireErrors=[]`、`overlapCount=0`、`drcErrorCount=0`、0 `$1N` 孤岛网 |
 | 4 | 电源约束零锐角自定义 PCB 布局布线 | **禁用 `autoRouting`**；写入原生 `PCB_Drc`（含 `device2device=20mil`）+ 真实 BBox 手焊级零叠压布局 + 零锐角 135°/90° 自定义布线 + 2/4 层铜皮岛与 M3 孔 | ✅ 已完成 | 半桥 REV4、Buck 4L Pro 及基础案例全部实测 `ratlinesTotal=0`、`drcCount=0`、`PCB-03` **0 锐角/0 怪角**、**0 叠压** |
-| 5 | 电源专项裕量与 DFM/线距/防锐角/格式/EMI/散热审查 | Fail-Closed 直读 `.epcb2` 实测铜皮、悬空铺铜、走线角度、电压分级间距与实体 BBox，标注数据来源并输出发板前人工必核清单与 CLI 退出码门禁 | ✅ 已完成 | 隐患板拦截 **9 项 `CRITICAL`**；缺额定值回归全拦截；`Buck4L-Pro` `--strict` 21/21（独立 19/19）全 `PASS`；`HB-REV4` 0 `CRITICAL`（诚实标示 `THM-01` 外置散热器前提） |
+| 5 | 电源专项裕量与焊盘级间距/DFM/防锐角/格式/EMI/散热审查 + 制造文件导出 | Fail-Closed 直读 `.epcb2` 实测铜皮、悬空铺铜（`FMT-01`）、官方 `format validate`（`FMT-02`）、走线角度（`PCB-03`）、焊盘级电压分级间距（`PCB-02`）与实体 BBox；支持一键导出 Gerber/BOM/PnP/3D STEP 与产物核验 | ✅ 已完成 | 隐患板拦截 **9 项 `CRITICAL`**；`Buck4L-Pro` `--strict` 22/22 全 `PASS` 且实机导出 4 格式全通过；全部 6 个工程通过 `FMT-01/02` 零 `REF_DANGLING` |
 | 6 | 增量改版与量化 ECO 复验 | 锁定未受影响器件，原位替换受影响器件（含跨封装引脚微桥接）并联动更新 PCB 线宽与热过孔，输出前后量化对比 | ✅ 已完成 | 案例 1 `2A→3A` ECO：锁定 12 器件、替换 3 器件、线宽 40→60mil、`CRITICAL` 从 **2 → 0**、0 飞线 0 DRC 0 叠压 |
 | 7 | 可复现案例、一键 AI 安装与多模型验证 | 提供 `INSTALL_FOR_AI.md`、一键复现脚本、桌面端真图自检脚本与多模型验证记录 | ✅ 持续扩展中 | 已附 6 个可复现工程案例、`INSTALL_FOR_AI.md`、`scripts/desktop-capture.js` 与 `benchmarks/model-compatibility.md` |
 
@@ -102,7 +102,7 @@
    git clone https://github.com/shoufa56/PowerEDA-Skill.git
    cd PowerEDA-Skill
 
-   # 1. 运行离线单元测试（34项）与计算/隐患板审查（无需打开 EDA）
+   # 1. 运行离线单元测试（39项）与计算/隐患板审查（无需打开 EDA）
    npm test
    node scripts/run-all-cases.js
 
@@ -127,7 +127,9 @@ node bin/powereda.js route --manifest out/case1/PowerEDA-Buck-Case1_manifest.jso
 node bin/powereda.js audit --manifest out/case1/PowerEDA-Buck-Case1_manifest.json --md out/case1/audit_2a.md
 # 4) 调用本机嘉立创桌面端导出 2200px 真实原理图 PNG、PCB 真实画布 PNG 与实体 BBox 叠压体检
 node scripts/desktop-capture.js D:/lceda-pro/LCEDA-Proprojects/PowerEDA-Buck-Case1/PowerEDA-Buck-Case1.eprj3 out/desktop case1
-# 5) 需求变更：2A -> 3A 增量改版（ECO）与改版前后量化复验
+# 5) 一键导出制造资料（Gerber ZIP / BOM / SMT 坐标 / 3D STEP）并校验产物完整性与官方格式合规
+node bin/powereda.js export --manifest out/case1/PowerEDA-Buck-Case1_manifest.json --out-dir out/case1/manufacturing
+# 6) 需求变更：2A -> 3A 增量改版（ECO）与改版前后量化复验
 node bin/powereda.js revise --manifest out/case1/PowerEDA-Buck-Case1_manifest.json --new-spec examples/case1-buck-12v-5v-2a/spec_eco_3a.json --out-dir out/case1_eco --headless
 ```
 
@@ -179,14 +181,14 @@ PowerEDA-Skill/
 ├── INSTALL_FOR_AI.md                  # AI Agent 一句话自动配置、离线自检与嘉立创官方 CLI 连通验收协议
 ├── AGENTS.md                          # Codex / Claude Code 等多 Agent 自动读取的协作铁律与避坑指南
 ├── README.md                          # 30 秒上手、桌面端真图画廊、线宽线距规范与验收表
-├── bin/powereda.js                    # 统一 CLI (detect/calc/generate/route/audit/revise)
+├── bin/powereda.js                    # 统一 CLI (detect/calc/generate/route/audit/export/revise)
 ├── lib/
 │   ├── calc/                          # Buck / Boost / LDO / Rectifier / HalfBridge / E96 / DC-Bias / IPC-2152 引擎
-│   ├── eda/client.js                  # lceda-pro CLI 稳健桥接客户端
+│   ├── eda/                           # lceda-pro CLI 稳健桥接客户端 (client.js) + 制造资料导出与核验器 (exporter.js)
 │   ├── parts/lcsc-selector.js         # 立创商城正规 C 编号与真实封装强校验选型器
 │   ├── schematic/                     # 拓扑蓝图 + 正交母线/T型节点真连线引擎 + 网表完整性校验
 │   ├── pcb/                           # 原生 PCB_Drc 规范模块 + 激光齐平对称布局器 + 零锐角 135°/90° 自定义布线器（禁自动布线）
-│   ├── audit/                         # .epcb2 V3 日志直读解析器 + 17+ 项电源专项审查器（含 PCB-03 防锐角 + 发板前人工终检清单）
+│   ├── audit/                         # .epcb2 V3 日志+封装焊盘直读解析器 + 18+ 项电源专项审查器（含 FMT-01/02、PCB-02/03 + 发板前人工终检清单）
 │   └── revise/reviser.js              # 增量改版 (ECO) 原位替换、跨封装引脚微桥接与前后量化对比引擎
 ├── scripts/
 │   ├── run-all-cases.js               # 一键可复现验证脚本（离线 / 实机双模式）
@@ -195,7 +197,7 @@ PowerEDA-Skill/
 ├── docs/previews/                     # 嘉立创桌面端实测原理图与 2/4 层 PCB 对比图集
 ├── examples/                          # 6 个完整可复现测试案例及 ECO 变更规格
 ├── benchmarks/model-compatibility.md  # 多模型厂商横向实测记录
-└── test/                              # 34 项自动化单元测试（计算/规格校验/选型/零锐角布线/DRC/独立.eprj3解析/Fail-Closed审查/ECO）
+└── test/                              # 39 项自动化单元测试（计算/规格校验/选型/零锐角布线/DRC/焊盘级.eprj3解析/制造导出/格式门禁/ECO）
 ```
 
 ---
