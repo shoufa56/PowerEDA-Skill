@@ -3,7 +3,7 @@
 > **参赛话题**：`#嘉立创EDA AI生态热身赛`  
 > **参赛赛道**：AI Agent 赛道（Agent Skill）  
 > **官方 EDA 接入协议**：直接基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，遵循 `doctor` / `mode` / `open` / `session` / `invoke --code-file` / `doc` / `format validate` 协议，无需第三方 MCP）  
-> **实测验证环境**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js v22（零第三方依赖）· 版本 `v0.6.0`
+> **实测验证环境**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js v22（零第三方依赖）· 版本 `v0.6.1`
 
 面向电源硬件工程师的跨模型开源 **Agent Skill**，深度接入嘉立创 EDA 专业版内置 CLI（`lceda-pro`）与 `.eprj3` 文件夹工程，支持 **2 层 / 4 层（`TOP / IN1_GND / IN2_PWR / BOT_GND`）工业级电源板设计**，覆盖 **Buck、四层防反接+UVLO+双路 Buck Pro、Boost、单相桥式整流、LDO 及 80V/30A 2.4kW 四层 2oz 工业半桥驱动板（EG2106 + 双 150V/100A MOSFET）**，打通 **「电气参数计算 → 立创商城真实封装选型 → 规范真连线原理图生成 → 电源分级 DRC（含器件实体间距 `device2device`）与真 BBox 手焊级四层 PCB 布局布线（禁用自动布线）→ 17 项电源与半桥工业专项审查（含 `HB-01~04`、`EMI-03`、`DFM-01`）→ 嘉立创桌面端逐层真图自检 → 需求变更增量改版（ECO）复验」** 完整工程闭环。
 
@@ -47,8 +47,8 @@
 
 | 旗舰四层工程 | 嘉立创桌面端原理图 | 顶层布线与铜皮岛 (`Top Layer`) | 内电层 2 电源平面 (`IN2_PWR`, Layer 16) | 实测闭环指标 |
 |---|---|---|---|---|
-| **案例 6：80V/30A 工业半桥驱动板 REV3**<br>（EG2106 + 双 150V/100A MOSFET + 4×2512 合金采样 + 60A XT60 + 4 层 2oz） | ![Half-Bridge REV3 Schematic](docs/previews/hb_rev3_real_sch.png) | ![Half-Bridge REV3 Top](docs/previews/hb_rev3_real_pcb_top.png) | ![Half-Bridge REV3 IN2](docs/previews/hb_rev3_real_pcb_in2_pwr.png) | **114.3×70.1mm 4 层 2oz · 41 颗立创实测器件 · 0 飞线 · 0 DRC · 15/15 PASS（独立 `.eprj3` 13/13 PASS）**<br>修复旧版 REV2 全部 10 颗错贴 C 编号、100V 管雪崩击穿、18A 端子过载、4.5W 采样过热及 3 处 TO-220 叠压；**14 区四层铺铜**（`GND`/`PGND` 星形隔离 + 3 块互不重叠 30A 倒角内电层铜岛）+ **92 颗过孔** + **7 示波器测试点** + **3 Mark 点** + **0 叠压（最小 `52.8mil`）** |
-| **案例 5：四层双路 Buck Pro**<br>（防反接 P-MOSFET `AOD4185` + 硬件 UVLO + `5V/2.5A` Buck + `3.3V` 低噪后级 LDO） | ![Buck 4L Pro Schematic](docs/previews/buck4l_pro_real_sch.png) | ![Buck 4L Pro Top](docs/previews/buck4l_pro_real_pcb_top.png) | ![Buck 4L Pro IN2](docs/previews/buck4l_pro_real_pcb_in2_pwr.png) | **90.4×39.1mm 4 层 · 27 颗立创实测器件 · 0 飞线 · 0 DRC · 17/17 PASS（独立 `.eprj3` 15/15 PASS）**<br>**13 区四层铺铜**（完整实心 `IN1_GND` + `IN2` 三路倒角 `VIN/5V/3.3V` 电源岛 + 底层实心 `GND` 且 **0 条非 GND 走线**）+ **63 颗过孔** + **6 示波器测试点** + 双色上电指示灯 + 超短 `FB=9.5mm` (`SW↔FB=84.8mil`) + **0 叠压（最小 `40.1mil`）** |
+| **案例 6：80V/30A 工业半桥驱动板 REV4**<br>（EG2106 + 双 150V/100A MOSFET + 4×2512 合金采样 + 60A XT60 + 4 层 2oz） | ![Half-Bridge REV4 Schematic](docs/previews/hb_rev3_real_sch.png) | ![Half-Bridge REV4 Top](docs/previews/hb_rev3_real_pcb_top.png) | ![Half-Bridge REV4 IN2](docs/previews/hb_rev3_real_pcb_in2_pwr.png) | **114.3×70.1mm 4 层 2oz · 41 颗立创实测器件 · 0 飞线 · 0 DRC · 16/16 PASS（独立 `.eprj3` 14/14 PASS）**<br>修复旧版 REV2 全部 10 颗错贴 C 编号、100V 管雪崩击穿、18A 端子过载、4.5W 采样过热及 3 处 TO-220 叠压；**0 锐角走线 · 0 非 45° 斜线（`PCB-03` PASS）**，**14 区四层铺铜**（`GND`/`PGND` 星形隔离 + 3 块互不重叠 30A 倒角内电层铜岛）+ **89 颗过孔** + **7 示波器测试点** + **3 Mark 点** + **0 叠压（最小 `50.7mil`）** |
+| **案例 5：四层双路 Buck Pro**<br>（防反接 P-MOSFET `AOD4185` + 硬件 UVLO + `5V/2.5A` Buck + `3.3V` 低噪后级 LDO） | ![Buck 4L Pro Schematic](docs/previews/buck4l_pro_real_sch.png) | ![Buck 4L Pro Top](docs/previews/buck4l_pro_real_pcb_top.png) | ![Buck 4L Pro IN2](docs/previews/buck4l_pro_real_pcb_in2_pwr.png) | **90.4×39.1mm 4 层 · 27 颗立创实测器件 · 0 飞线 · 0 DRC · 18/18 PASS（独立 `.eprj3` 16/16 PASS）**<br>**0 锐角走线 · 0 非 45° 斜线（`PCB-03` PASS）**，**13 区四层铺铜**（完整实心 `IN1_GND` + `IN2` 三路倒角 `VIN/5V/3.3V` 电源岛 + 底层实心 `GND` 且 **0 条非 GND 走线**）+ **61 颗过孔** + **6 示波器测试点** + 双色上电指示灯 + 超短 `FB=9.3mm` (`SW↔FB=84.8mil`) + **0 叠压（最小 `40.1mil`）** |
 
 ### 基础拓扑与 ECO 增量改版对照（v4 缺陷自检 → Master 终版）
 

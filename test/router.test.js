@@ -2,7 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { routePowerBoard } = require('../lib/pcb/grid-router');
+const { routePowerBoard, analyzeRoutingAngles } = require('../lib/pcb/grid-router');
+const { auditPowerDesign } = require('../lib/audit/auditor');
+const { calculatePowerDesign } = require('../lib/calc');
 
 test('Custom power router enforces wide SW/VOUT traces, isolates FB from SW, and stitches GND vias', () => {
   const board = { x0: 0, y0: 0, width: 1200, height: 800 };
@@ -58,4 +60,44 @@ test('Custom power router avoids NC pads and enforces same-net via hole-to-hole 
       assert.ok(d >= 30, `Vias too close: ${d} mil`);
     }
   }
+});
+
+test('Zero-acute-angle router produces 0 acute bends & 0 odd-angle stubs and PCB-03 catches acute hazards', () => {
+  const board = { x0: 0, y0: 0, width: 1200, height: 800 };
+  const pads = [
+    { ref: 'U1', num: '2', net: 'SW', x: 396.5, y: 502.6, compX: 350, compY: 500, layer: 1, pad: ['RECT', 22, 42, 0] },
+    { ref: 'L1', num: '1', net: 'SW', x: 640, y: 520, compX: 700, compY: 520, layer: 1, pad: ['RECT', 100, 120, 0] },
+    { ref: 'C3', num: '2', net: 'SW', x: 525, y: 452.6, compX: 525, compY: 420, layer: 1, pad: ['RECT', 32, 32, 0] },
+    { ref: 'L1', num: '2', net: 'VOUT', x: 800, y: 520, compX: 700, compY: 520, layer: 1, pad: ['RECT', 100, 120, 0] },
+    { ref: 'C4', num: '2', net: 'VOUT', x: 960, y: 517.4, compX: 960, compY: 480, layer: 1, pad: ['RECT', 50, 50, 0] },
+    { ref: 'R2', num: '2', net: 'VOUT', x: 960, y: 310, compX: 960, compY: 280, layer: 1, pad: ['RECT', 32, 32, 0] },
+    { ref: 'C4', num: '1', net: 'GND', x: 960, y: 442.6, compX: 960, compY: 480, layer: 1, pad: ['RECT', 50, 50, 0] },
+    { ref: 'U1', num: '1', net: 'GND', x: 350, y: 502.6, compX: 350, compY: 500, layer: 1, pad: ['RECT', 22, 42, 0] },
+  ];
+  const res = routePowerBoard({
+    board,
+    pads,
+    pcbConstraints: { minClearanceMil: 10, minSwToFbClearanceMil: 40, minTraceWidthMil: { SW: 40, VOUT: 40, GND: 40 } },
+  });
+  assert.equal(res.failedConnections.length, 0);
+  assert.equal(res.metrics.routingQuality.totalAcuteCount, 0, `Expected 0 acute joints, got: ${JSON.stringify(res.metrics.routingQuality.acuteSamples)}`);
+  assert.equal(res.metrics.routingQuality.oddAngleCount, 0, `Expected 0 odd-angle stubs, got: ${JSON.stringify(res.metrics.routingQuality.oddSamples)}`);
+
+  // Verify analyzeRoutingAngles + PCB-03 accurately catch planted acute & odd-angle traces!
+  const badGeom = analyzeRoutingAngles([
+    { net: 'SW', layer: 1, x1: 100, y1: 100, x2: 200, y2: 100 },
+    { net: 'SW', layer: 1, x1: 200, y1: 100, x2: 150, y2: 150 }, // 45° acute hairpin!
+    { net: 'SW', layer: 1, x1: 150, y1: 150, x2: 180, y2: 162 }, // non-45° slanted stub!
+  ]);
+  assert.equal(badGeom.acuteJointCount, 2);
+  assert.equal(badGeom.oddAngleCount, 1);
+
+  const calc = calculatePowerDesign({ topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 2, fswKHz: 400, vref: 0.596 });
+  const badAudit = auditPowerDesign({ projectName: 'AcuteTrap', calc, parts: [], pcbMetrics: { routingQuality: badGeom } });
+  const pcb03Bad = badAudit.findings.find((f) => f.id === 'PCB-03');
+  assert.ok(pcb03Bad && pcb03Bad.severity !== 'PASS', 'PCB-03 must flag acute/odd-angle traces');
+
+  const goodAudit = auditPowerDesign({ projectName: 'Clean45', calc, parts: [], pcbMetrics: { routingQuality: res.metrics.routingQuality } });
+  const pcb03Good = goodAudit.findings.find((f) => f.id === 'PCB-03');
+  assert.equal(pcb03Good.severity, 'PASS');
 });
