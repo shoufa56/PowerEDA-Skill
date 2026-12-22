@@ -2,22 +2,23 @@
 name: powereda-skill
 description: >-
   面向电源硬件工程师的嘉立创 EDA 专业版（官方命令行客户端 lceda-pro / easyeda-pro CLI）
-  AI 辅助设计、专项裕量审查与增量改版（ECO）Skill。支持 Buck、Boost、LDO、单相桥式整流滤波等拓扑的
-  工程参数计算、立创商城正规封装器件选型（拒绝 C99 伪编号，超表自动实时检索立创库）、
-  工业参考设计级 .eprj3 原理图生成、电源约束自定义 PCB 布局布线（禁用 EDA 自动布线，含 TI EVM 级
-  多区覆铜岛、圆角板框、远端凯尔文反馈取样、过压保护、散热过孔与屏蔽过孔阵、真实 BBox 零叠压手焊间隙、
-  原生 device2device DRC 与 --live-ui 桌面端实时可视化）、支持任意第三方 .eprj3 的 16 项专项审查
-  及需求变更（改电流/改电压）增量改版闭环。
-  Trigger on: "电源设计", "Buck", "Boost", "LDO", "整流", "电源审查", "电源改版",
-  "PowerEDA", "降额检查", "电源PCB", "开关电源".
+  AI 辅助设计、专项裕量审查与增量改版（ECO）Skill。支持 Buck、四层双路 Buck Pro、Boost、LDO、
+  单相桥式整流滤波及 80V/30A 工业四层 2oz 半桥驱动等拓扑的自然语言需求对齐、工程参数计算、
+  立创商城正规封装器件选型（拒绝 C99 伪编号，超表自动实时检索立创库）、工业参考设计级 .eprj3 原理图生成、
+  电源约束自定义 PCB 布局布线（禁用 EDA 自动布线，强制 0 锐角/0 非45°歪线、正交出焊盘与 90° T 接、
+  TI EVM 级多区覆铜岛、圆角板框、远端凯尔文反馈取样、过压保护、散热与屏蔽过孔阵、真实 BBox 零叠压手焊间隙、
+  原生 device2device DRC 与 --live-ui 桌面端实时可视化）、支持任意第三方 .eprj3 的 17+ 项专项审查
+  （含 PCB-03 零锐角检测与按拓扑动态生成的发板前人工复核清单）及需求变更（改电流/改电压）增量改版闭环。
+  Trigger on: "电源设计", "Buck", "Boost", "LDO", "整流", "半桥", "EG2106",
+  "电源审查", "电源改版", "PowerEDA", "降额检查", "电源PCB", "开关电源".
 ---
 
 # PowerEDA-Skill：电源设计、裕量审查与增量改版 Agent Skill
 
-> `#嘉立创EDA AI生态热身赛` · 版本 `v0.6.0`  
-> **官方 EDA 接入协议来源**：基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，V4.1.70+，推荐 V4.1.120+；零第三方 MCP 与外部依赖）。
+> `#嘉立创EDA AI生态热身赛` · 版本 `v0.6.2`  
+> **官方 EDA 接入协议来源**：基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，V4.1.70+，推荐 V4.1.120+；零第三方 `.eext` 插件与外部 MCP）。
 
-本 Skill 用于指导任意主流大模型 / Agent 宿主（Antigravity、Codex、Claude Code、Trae、QoderWork 等）调用 `PowerEDA-Skill` 工具链与嘉立创 EDA 专业版官方 CLI，完成从自然语言电源指标到可打样 `.eprj3` 工程的设计、审查与改版闭环。
+本 Skill 用于指导任意主流大模型 / Agent 宿主（Antigravity、Codex、Claude Code、Cursor、Trae、QoderWork 等）调用 `PowerEDA-Skill` 工具链与嘉立创 EDA 专业版官方 CLI，完成从自然语言电源需求到可打样 `.eprj3` 工程的设计、审查与改版闭环。
 
 ---
 
@@ -26,23 +27,40 @@ description: >-
 1. **只用立创商城正规 C 编号与实体封装**：严禁使用 `C99xxxxxxx` 社区伪编号或无封装符号。所有器件须经 `lib/parts/lcsc-selector.js` 校验 `supplierId`、`symbolUuid`、`footprintUuid`；内置精选库精度不足（如非常规输出电压分压误差 `> 1%`）时，自动实时调用 `eda.lib_Device.search` 检索立创商城正规现货器件。
 2. **工业参考设计级正交真连线原理图**：通过 `lib/schematic/wire-router.js` 与 `sch_PrimitiveWire.create` 绘制紧凑正交功率母线、底部公共 GND 母线、局部 `EN` 上拉、标准 T 型节点圆点、浅灰蓝细虚线圆角分区框与左下角 Design Notes 摘要栏；自动标注每颗阻容感/保护器件完整工程耐压与精度参数，并在生成后执行网表完整性校验（严禁出现 `$1N` 孤岛网或引脚意外短路）。
 3. **禁止调用嘉立创自动布线（`pcb_Document.autoRouting`）与自动布局**：电源 PCB 必须走 `node bin/powereda.js route`（支持 `--headless` 静默复现与 `--live-ui [--preview-3d]` 桌面端实时可视化绘制），显式保证：
-   - **原生 `PCB_Drc` 规范化规则写入**：自动创建全不透明（`alpha: 255`，规避部分客户端版本 `alpha=1` 透明编码问题）`PWR_AC`、`PWR_MAIN`、`PWR_SW`、`SIG_FB`、`SIG_CTRL`、`GND_PLANE` 网络类，并在嘉立创 EDA 原生规则矩阵中写入分级线宽、安全线距（Power ≥ 12mil、AC ≥ 20mil、SW↔FB ≥ 50mil、板边 ≥ 20mil）及 **`device2device = 0.508mm (20mil)` 器件实体防叠压 DRC**；
-   - **TI EVM 级紧凑模块化布局 + 圆角板框 + 多区实心覆铜岛**：`R=2.0mm` 圆角板框 + 4 颗对称 M3 安装孔；双层入口保护布局；确保全部相邻器件实体最小间距 `≥ 35mil` 并自动归正水平丝印与工业铭牌；顶层按优先级灌注 `PWR_SW_ISLAND` / `PWR_VIN_ISLAND` / `PWR_VOUT_ISLAND` + 整板 `GND_TOP_POUR` 铜皮岛，底层整板实心 `GND` 参考平面（整流板交流初级侧强制物理禁铜隔离）；
-   - **45° 直线优先 + 远端凯尔文反馈取样 + 屏蔽过孔阵**：对齐功率干线优先直线与 45° 倒角；`R2` 反馈采样严格取自最末级输出滤波电容（远离电感 `L1`）；配贴身散热过孔阵、高电流电容双 GND 回流过孔与沿板边均匀 GND 屏蔽缝合过孔（Via Fence）。
-4. **先算再画，画完必审并做桌面端真图复核**：每个工程生成后必须运行 `audit` 解析真实落盘 `.esch2`/`.epcb2` 器件与铜皮（含 `BOM-01`、`MAG-01`、`CAP-01`、`OVP-01/02`、`PCB-01/02`、`DFM-01`、`EMI-01/02`、`GND-01`、`EDA-01` 共 16 项），支持直接审查任意第三方独立 `.eprj3` 工程；视觉验证统一用 `node scripts/desktop-capture.js` 抓拍本机嘉立创桌面端真图。
+   - **原生 `PCB_Drc` 规范化规则写入**：自动创建全不透明（`alpha: 255`）电源与信号网络类，并在嘉立创 EDA 原生规则矩阵中写入分级线宽、安全线距（Power ≥ 12mil、AC ≥ 20mil、SW↔FB ≥ 50mil、板边 ≥ 20mil）及 **`device2device = 0.508mm (20mil)` 器件实体防叠压 DRC**；
+   - **零锐角 / 135° 倒角 / 90° 垂直 T 接确定性布线**：强制启用 `strictNoAcute` 路由、轴向正交进出焊盘、90° 垂直主干 T 接与精确中心 GND 打孔，确保 **`PCB-03` 实测 0 锐角拐点、0 锐角 T 接、0 非 45° 歪斜线头**；
+   - **TI EVM 级紧凑模块化布局 + 圆角板框 + 多区实心覆铜岛**：`R=2.0mm` 圆角板框 + 4 颗对称 M3 安装孔；确保全部相邻器件实体最小间距 `≥ 35mil` 并自动归正水平丝印与工业铭牌；顶层按优先级灌注功率铜皮岛 + 整板 `GND_TOP_POUR`，2 层板底层整板实心 `GND`（整流板交流初级侧强制物理禁铜隔离），4 层板自动生成 `IN1_GND` 完整参考地平面 + `IN2_PWR` 倒角互不重叠电源铜岛；
+   - **远端凯尔文反馈取样 + 散热与屏蔽过孔阵**：`R2` 反馈采样严格取自最末级输出滤波电容（远离电感 `L1`）；配贴身散热过孔阵、高电流电容双 GND 回流过孔与沿板边均匀 GND 屏蔽缝合过孔（Via Fence）。
+4. **先算再画，画完必审，且「ERC/DRC 0 报错 ≠ 可直接打板」**：每个工程生成后必须运行 `audit` 解析真实落盘 `.esch2`/`.epcb2` 器件与铜皮（含 `BOM-01`、`MAG-01`、`CAP-01`、`OVP-01/02`、`PCB-01/02/03`、`DFM-01`、`EMI-01/02/03`、`GND-01`、`HB-01~04`、`EDA-01` 等 17+ 项），支持直接审查任意第三方独立 `.eprj3` 工程；视觉验证统一用 `node scripts/desktop-capture.js` 抓拍本机嘉立创桌面端真图，并向用户交付**按拓扑动态生成的「发板前人工必核 6 项重点清单」**。
 5. **增量改版锁定未受影响约束**：需求变更（如电流 `2A→3A` 或输出电压 `5V→3.3V`）必须调用 `revise`，在原 `.eprj3` 上精准替换受影响器件（自动引脚微桥接、同步刷新原理图参数与标题栏）、联动重布并输出改版前后量化对比。
 6. **尊重用户桌面窗口**：严禁关闭或覆盖 `origin === "user"` 的已打开工程窗口；新建验证工程使用独立命名。
 
 ---
 
+## Phase 0：自然语言需求诊断与轻量对齐（动手前必做，严格 ≤ 1 轮）
+
+当用户用自然语言描述需求（如「帮我画个 24V 转 5V 的工业电源板」）而未直接提供完整 `spec.json` 时，**不要盲目猜测关键安全参数**，先按以下流程收口：
+
+1. **缺口诊断**：
+   - 若用户已给出关键电压/电流/拓扑，或明确表示「先按你的经验直接出一版默认方案」→ **直接跳过追问**，进入 Phase 1，并在输出最前面列出 **「关键补全与默认假设」** 供核对。
+   - 若缺失直接决定拓扑与安全边界的核心指标 → 进行 **严格 ≤ 1 轮轻量追问**（只问真正影响电路的 **2~4 个问题**，与当前电路无关的维度一律不问）。
+2. **追问规范（每题附推荐默认值，支持“按默认来”）**：
+   - **输入与输出边界**：输入最小/标称/最大电压、输出电压与连续/峰值电流（例：默认 `10.5~15V` 标称 `12V` → `5V / 2A`）。
+   - **保护与扩展架构**（仅在相关时询问）：是否需要输入防反接 P-MOSFET、硬件 UVLO、辅助低噪 `3.3V` 后级 LDO 或状态 LED？
+   - **板层与工艺**：2 层 1oz 经济板 vs 4 层工业低噪板（`≥ 10A` 或高压半桥默认推荐 **4 层 2oz**）。
+   - **高压/大功率安全红线**：凡涉及 `> 48V` 高压母线、`≥ 10A` 大电流、AC 交流整流或高压差 LDO，必须在假设清单中显式写明爬电/隔离禁铜区、死区互锁时间、散热方式与降额要求。
+3. **锁定规格**：对齐完成后生成规范 `spec.json`，再按下方标准工作流依次执行 `detect → calc → generate → route → audit → 桌面端真图复核`。
+
+---
+
 ## `spec.json` 完整字段规范（防跨模型猜错字段）
 
-将用户自然语言需求转换为 `spec.json` 时，严格遵循以下字段名：
+将对齐后的电源需求写入 `spec.json` 时，严格遵循以下字段名：
 
 | 字段 | 适用拓扑 | 必填 | 单位 / 含义 | 示例 |
 |---|---|---|---|---|
 | `topology` | 全部 | ✅ | `"buck"` \| `"boost"` \| `"rectifier"` \| `"ldo"` \| `"halfbridge"` | `"halfbridge"` |
-| `name` | 全部 | 可选 | 工程默认名称前缀 | `"PowerEDA-HalfBridge-80V30A-REV3"` |
+| `name` | 全部 | 可选 | 工程默认名称前缀 | `"PowerEDA-HalfBridge-80V30A-REV4"` |
 | `layers` / `copperOz` | `buck`, `halfbridge` | 可选 | PCB 层数（`2` 或 `4`，4 层自动生成 `IN1_GND` + `IN2_PWR` 内电层）与铜厚（oz） | `4` / `2` |
 | `reversePolarityMosfet` | `buck` | 可选 | 启用主动 P-MOSFET 防反接驱动（`AOD4185` + `BZT52C12` 12V 稳压管 + `100kΩ`） | `true` |
 | `uvloDivider` / `powerLed` | `buck` | 可选 | 启用硬件 UVLO 使能分压（`R1/R5`）与输出电源状态指示灯 | `true` / `true` |
@@ -60,7 +78,7 @@ description: >-
 | `regulatedVout` | `rectifier` | ✅ | 后级 LDO 稳压输出（V），如 `5.0` 或 `3.3` | `5.0` |
 | `taMaxC` / `icAbsMaxV` / `thetaJA` | 全部 | 可选 | 最高环境温度（°C）/ 芯片耐压上限（V）/ 热阻（°C/W） | `50` / `28` / `52` |
 
-### 4 种拓扑最简模板
+### 6 种拓扑最简模板
 
 ```json
 // 1) Buck (12V -> 5V / 2A)
@@ -86,7 +104,7 @@ description: >-
 
 ## 标准工作流与命令
 
-所有命令在仓库根目录执行（需 Node.js >= 18、已安装嘉立创 EDA 专业版 `lceda-pro` V4.1.70+，推荐 V4.1.120+）：
+所有命令在仓库根目录执行（需 Node.js >= 18、已安装嘉立创 EDA 专业版 `lceda-pro` V4.1.70+，推荐 V4.1.120+；自动安装指引见 [`INSTALL_FOR_AI.md`](./INSTALL_FOR_AI.md)）：
 
 ### 1. 环境探测（首步必跑）
 ```bash
@@ -106,7 +124,7 @@ node bin/powereda.js generate --spec <spec.json> --name <ProjectName> --out-dir 
 ```
 核验返回 JSON：`wireErrors` 必须为 `[]`、`overlapCount === 0`、`drcErrorCount === 0`、`outOfSheetCount === 0`。
 
-### 4. 电源约束自定义 PCB 布局与确定性布线（禁用自动布线）
+### 4. 电源约束自定义 PCB 布局与零锐角确定性布线（禁用自动布线）
 ```bash
 # 后台静默模式（适合批量脚本与一键复现）
 node bin/powereda.js route --manifest out/proj/<ProjectName>_manifest.json --headless
@@ -114,14 +132,14 @@ node bin/powereda.js route --manifest out/proj/<ProjectName>_manifest.json --hea
 # 桌面端实时可视化模式（直接在嘉立创专业版可见窗口中实时绘制并保留窗口供 2D/3D 查验）
 node bin/powereda.js route --manifest out/proj/<ProjectName>_manifest.json --live-ui --preview-3d
 ```
-核验返回 JSON：`failedConnections` 为 `[]`、`edaVerification.ratlinesTotal === 0`、`edaVerification.drcCount === 0`、`bodyClearanceVerification.collisionCount === 0`。
+核验返回 JSON：`failedConnections` 为 `[]`、`edaVerification.ratlinesTotal === 0`、`edaVerification.drcCount === 0`、`bodyClearanceVerification.collisionCount === 0`、`routingQuality.totalAcute === 0`。
 
-### 5. 16 项电源专项裕量 / 过压 / 散热 / EMI / DFM 审查与桌面端真图复核
+### 5. 17+ 项电源专项裕量 / 过压 / 散热 / EMI / 防锐角 / DFM 审查与桌面端真图复核
 ```bash
-# 审查刚生成的工程（自动解析真实落盘 .epcb2 铜皮与器件实体 BBox）
+# 审查刚生成的工程（自动解析真实落盘 .epcb2 铜皮、走线角度 PCB-03 与器件实体 BBox，并附带发板前人工复核清单）
 node bin/powereda.js audit --manifest out/proj/<ProjectName>_manifest.json --md out/proj/audit.md
 
-# 独立审查任意第三方 .eprj3 工程（自动直读 .esch2 + .epcb2 提取 BOM、C编号、封装与铜皮，跑满 16 项！）
+# 独立审查任意第三方 .eprj3 工程（自动直读 .esch2 + .epcb2 提取 BOM、C编号、封装、走线角度与铜皮！）
 node bin/powereda.js audit --eprj3 <path/to/any-power-board.eprj3> --spec <spec.json> --md out/audit.md
 
 # 从本机嘉立创桌面端导出 2200px 真实原理图 PNG + PCB 真画布 PNG + 实体叠压统计
@@ -131,7 +149,12 @@ node scripts/desktop-capture.js <path/to/board.eprj3> out/desktop board
 node bin/powereda.js audit --fixture examples/case4-flawed-board-audit/flawed_buck.json
 ```
 
-### 6. 需求变更增量改版（ECO）与改版前后量化复验
+### 6. 发板前交叉复核与人工终检（ERC/DRC 0 报错 ≠ 可直接打板）
+即使 `audit` 全部 `PASS` 且嘉立创原生 `0 飞线 / 0 DRC`，**不要直接宣称“100% 无需人工复核即可打板”**。最终交付给用户时必须完成以下闭环：
+1. **桌面端真图肉眼复核**：阅读 `desktop-capture.js` 导出的真实原理图与逐层 PCB PNG，交叉检查丝印极性、引脚方向、铜皮孤岛与接口朝向；
+2. **输出「发板前人工必核 6 项重点清单」**：直接呈现 `audit.md` 末尾按当前拓扑动态生成的 6 个必核位号与核对方法（含耐压极性、引脚 1 脚与封装、关键环路/死区/爬电距离、载流过孔与 3D 干涉），并优先标注任何未闭环的 `WARNING/CRITICAL`。
+
+### 7. 需求变更增量改版（ECO）与改版前后量化复验
 ```bash
 # 示例 A：电流升级 2A -> 3A（锁 12 器件，精准升级 L1/C4/C5，功率线宽 40 -> 60mil）
 node bin/powereda.js revise \
@@ -154,6 +177,6 @@ node bin/powereda.js revise \
 
 - **冷启动库未就绪**：内置 12 秒重试等待，如仍失败请重启客户端或确认 `lceda-pro mode query` 处于 `HALF_OFFLINE` / `ONLINE` 模式。
 - **新建工程重名失败**：更换 `--name` 或带时间戳命名。
-- **PCB 出现飞线或 DRC 违规**：检查 `pcb_report.json` 中 `drcSummary` 与 `failedConnections`，优先调整 `lib/pcb/placer.js` 器件间距而非启用自动布线。
+- **PCB 出现飞线、锐角或 DRC 违规**：检查 `pcb_report.json` 中 `drcSummary`、`failedConnections` 与 `PCB-03` 报告，优先调整 `lib/pcb/placer.js` 器件间距与对齐而非启用自动布线。
 - **ECO `REPLACE_REJECTED`**：不同封装/符号外形宽度差异 >5% 时，`reviser.js` 会自动回退至同锚点重放并补齐引脚微桥接线与网表复核。
 - **官方文件格式校验**：可随时调用 `lceda-pro format validate --file <path/to/.esch2|.epcb2>` 验证落盘文件格式合规性。

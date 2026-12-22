@@ -114,3 +114,32 @@ test('PowerEDA Auditor DFM-01 flags real component body overlaps as CRITICAL and
   const dfmWarn = tight.findings.find((f) => f.id === 'DFM-01');
   assert.ok(dfmWarn && dfmWarn.severity === 'WARNING', 'Tight (<35mil) component spacing must raise WARNING DFM-01');
 });
+
+test('PowerEDA Auditor generates topology-specific Pre-Fab Human Sign-Off Checklist in JSON and Markdown', () => {
+  const buckPro = auditPowerDesign({
+    spec: {
+      topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 2.5,
+      fswKHz: 400, vref: 0.596, layers: 4, reversePolarityMosfet: true, postLdoVout: 3.3, postLdoIout: 0.5,
+    },
+    parts: [
+      { ref: 'U1', role: '主控', supplierId: 'C311983', name: 'TPS54302DDCR', footprint: 'SOT-23-6' },
+      { ref: 'Q1', role: '防反接', supplierId: 'C471929', name: 'AOD4185', footprint: 'TO-252' },
+      { ref: 'U2', role: 'LDO', supplierId: 'C6186', name: 'AMS1117-3.3', footprint: 'SOT-223' },
+    ],
+  });
+  assert.ok(Array.isArray(buckPro.preFabChecklist) && buckPro.preFabChecklist.length >= 6);
+  const buckMd = renderAuditMarkdown(buckPro);
+  assert.ok(buckMd.includes('发板前人工必核重点清单'), 'Markdown must include Pre-Fab checklist heading');
+  assert.ok(buckMd.includes('P-MOS') && buckMd.includes('3.3V'), 'Buck Pro checklist should highlight P-MOS and 3.3V post-LDO');
+
+  const hb = auditPowerDesign({
+    spec: { topology: 'halfbridge', vbusMin: 48, vbusNom: 80, vbusMax: 84, iout: 30, fswKHz: 25, vccDrive: 12, layers: 4, copperOz: 2 },
+    parts: [
+      { ref: 'U1', role: '驱动', supplierId: 'C184122', name: 'EG2106', footprint: 'SOIC-8' },
+      { ref: 'Q1', role: '高边MOS', supplierId: 'C2858881', name: 'HYG065N15NS1P', footprint: 'TO-220' },
+    ],
+  });
+  assert.ok(hb.preFabChecklist.length >= 6);
+  const hbMd = renderAuditMarkdown(hb);
+  assert.ok(hbMd.includes('死区') && hbMd.includes('PGND'), 'Half-Bridge checklist should highlight dead-time and PGND/GND star isolation');
+});
