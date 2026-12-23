@@ -7,7 +7,7 @@ description: >-
   立创商城正规封装器件选型（拒绝 C99 伪编号，超表自动实时检索立创库）、工业参考设计级 .eprj3 原理图生成、
   电源约束自定义 PCB 布局布线（禁用 EDA 自动布线，强制 0 锐角/0 非45°歪线、正交出焊盘与 90° T 接、
   TI EVM 级多区覆铜岛、圆角板框、远端凯尔文反馈取样、过压保护、散热与屏蔽过孔阵、真实 BBox 零叠压手焊间隙、
-  原生 device2device DRC 与 --live-ui 桌面端实时可视化）、支持任意第三方 .eprj3 的 17+ 项专项审查
+  原生 device2device DRC 与 --live-ui 桌面端实时可视化）、支持任意第三方 .eprj3 的 18+ 项专项审查
   （含 PCB-03 零锐角检测与按拓扑动态生成的发板前人工复核清单）及需求变更（改电流/改电压）增量改版闭环。
   Trigger on: "电源设计", "Buck", "Boost", "LDO", "整流", "半桥", "EG2106",
   "电源审查", "电源改版", "PowerEDA", "降额检查", "电源PCB", "开关电源".
@@ -27,7 +27,7 @@ description: >-
 1. **只用立创商城正规 C 编号与实体封装**：严禁使用 `C99xxxxxxx` 社区伪编号或无封装符号。所有器件须经 `lib/parts/lcsc-selector.js` 校验 `supplierId`、`symbolUuid`、`footprintUuid`；内置精选库精度不足（如非常规输出电压分压误差 `> 1%`）时，自动实时调用 `eda.lib_Device.search` 检索立创商城正规现货器件。
 2. **工业参考设计级正交真连线原理图**：通过 `lib/schematic/wire-router.js` 与 `sch_PrimitiveWire.create` 绘制紧凑正交功率母线、底部公共 GND 母线、局部 `EN` 上拉、标准 T 型节点圆点、浅灰蓝细虚线圆角分区框与左下角 Design Notes 摘要栏；自动标注每颗阻容感/保护器件完整工程耐压与精度参数，并在生成后执行网表完整性校验（严禁出现 `$1N` 孤岛网或引脚意外短路）。
 3. **禁止调用嘉立创自动布线（`pcb_Document.autoRouting`）与自动布局**：电源 PCB 必须走 `node bin/powereda.js route`（支持 `--headless` 静默复现与 `--live-ui [--preview-3d]` 桌面端实时可视化绘制），显式保证：
-   - **原生 `PCB_Drc` 规范化规则写入**：自动创建全不透明（`alpha: 255`）电源与信号网络类，并在嘉立创 EDA 原生规则矩阵中写入分级线宽、安全线距（Power ≥ 12mil、AC ≥ 20mil、SW↔FB ≥ 50mil、板边 ≥ 20mil）及 **`device2device = 0.508mm (20mil)` 器件实体防叠压 DRC**；
+- **原生 `PCB_Drc` 规范化规则写入**：自动创建全不透明（`alpha: 255`）电源与信号网络类，并在嘉立创 EDA 原生规则矩阵中写入分级线宽、安全线距（Power ≥ 12mil、AC ≥ 20mil、SW↔FB ≥ 50mil、板边 ≥ 20mil、**高压半桥 `PowerEDA_Clr_HV` ≥ 23mil（走线↔走线 / 走线↔SMD 焊盘 / SMD↔SMD / TH 焊盘 / 过孔 / 铺铜全部导电格统一 23mil，不做整类 6mil 放宽；同器件引脚 pitch 仅在布线器与 `.epcb2` 解析器的 3mil 局部逃逸带内按封装身份豁免）**）及 **`device2device = 0.508mm (20mil)` 器件实体防叠压 DRC**；高压阈值由 `lib/pcb/rules.js` 的 `getClearancePolicy()` 单一口径驱动，HV/自举低电位差配对由 `isHvClearancePair()` 共享给布线（`grid-router.js`）与 `.epcb2` 统计（`epcb-parser.js`），calc / PCB_Drc / `PCB-02` 审计 / 布线四处一致；
    - **零锐角 / 135° 倒角 / 90° 垂直 T 接确定性布线**：强制启用 `strictNoAcute` 路由、轴向正交进出焊盘、90° 垂直主干 T 接与精确中心 GND 打孔，确保 **`PCB-03` 实测 0 锐角拐点、0 锐角 T 接、0 非 45° 歪斜线头**；
    - **TI EVM 级紧凑模块化布局 + 圆角板框 + 多区实心覆铜岛**：`R=2.0mm` 圆角板框 + 4 颗对称 M3 安装孔；确保全部相邻器件实体最小间距 `≥ 35mil` 并自动归正水平丝印与工业铭牌；顶层按优先级灌注功率铜皮岛 + 整板 `GND_TOP_POUR`，2 层板底层整板实心 `GND`（整流板交流初级侧强制物理禁铜隔离），4 层板自动生成 `IN1_GND` 完整参考地平面 + `IN2_PWR` 倒角互不重叠电源铜岛；
    - **远端凯尔文反馈取样 + 散热与屏蔽过孔阵**：`R2` 反馈采样严格取自最末级输出滤波电容（远离电感 `L1`）；配贴身散热过孔阵、高电流电容双 GND 回流过孔与沿板边均匀 GND 屏蔽缝合过孔（Via Fence）。
@@ -134,7 +134,7 @@ node bin/powereda.js route --manifest out/proj/<ProjectName>_manifest.json --liv
 ```
 核验返回 JSON：`failedConnections` 为 `[]`、`edaVerification.ratlinesTotal === 0`、`edaVerification.drcCount === 0`、`bodyClearanceVerification.collisionCount === 0`、`routingQuality.totalAcute === 0`。
 
-### 5. 17+ 项电源专项裕量 / 过压 / 散热 / EMI / 防锐角 / DFM 审查与桌面端真图复核
+### 5. 18+ 项电源专项裕量 / 过压 / 散热 / EMI / 防锐角 / DFM 审查与桌面端真图复核
 ```bash
 # 审查刚生成的工程（自动解析真实落盘 .epcb2 铜皮、走线角度 PCB-03 与器件实体 BBox，并附带发板前人工复核清单；加 --format-validate 联动官方格式校验 FMT-02）
 node bin/powereda.js audit --manifest out/proj/<ProjectName>_manifest.json --format-validate --md out/proj/audit.md
@@ -179,6 +179,19 @@ node bin/powereda.js revise \
   --out-dir out/proj_eco_3v3 \
   --live-ui
 ```
+
+### 9. 验证口径：离线门禁 vs 实机 EDA（不要混用）
+```bash
+# 离线门禁（任意 Node.js ≥ 18 环境可跑，不调用 lceda-pro）
+npm test                       # 53 项单元测试（含半桥 HV 间距 20.5/22/23mil 边界、铺铜内部短路/多边形距离、宽走线同器件逃逸、交叉走线与格式负测）
+node scripts/run-all-cases.js  # 6 样例 calc 结构校验 + Case 4 隐患板 + HV 口径 + 半桥离线布线自检
+
+# 实机 EDA 全流程（需本机 lceda-pro；含 Case 5/6 的 export 制造导出与 --format-validate 门禁）
+node scripts/run-all-cases.js --live
+```
+- 离线层只输出确定性校验结果（末行标注 `OFFLINE ONLY`），**不得**把它当作实机 EDA / 制造导出结果；
+- 实机层必须在本机装有 `lceda-pro` 时执行，并留存 `out/` 报告摘要与 `docs/verification/v0.7.0-evidence.json`；
+- **多模型厂商验证**状态以 `benchmarks/model-compatibility.md` 为准（当前 `v0.7.0` 尚无厂商实测，不得宣称已验证）。
 
 ---
 

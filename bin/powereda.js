@@ -9,7 +9,7 @@ const { EdaClient } = require('../lib/eda/client');
 const { exportManufacturingFiles } = require('../lib/eda/exporter');
 const { generatePowerSchematic } = require('../lib/schematic/builder');
 const { routePowerPcb } = require('../lib/pcb/pipeline');
-const { auditPowerDesign, renderAuditMarkdown } = require('../lib/audit/auditor');
+const { auditPowerDesign, renderAuditMarkdown, evaluateFormatGate } = require('../lib/audit/auditor');
 const { revisePowerProject, renderEcoMarkdown } = require('../lib/revise/reviser');
 
 function parseArgs(argv) {
@@ -122,6 +122,7 @@ async function main() {
       liveUi: Boolean(flags['live-ui']),
       keepOpen: Boolean(flags['keep-open'] || flags['live-ui']),
       open3d: Boolean(flags['preview-3d']),
+      // route validates format by default; --no-format-validate explicitly opts out, --format-validate is accepted as an explicit request
       validateFormat: !flags['no-format-validate'],
     });
     const gateFailures = [];
@@ -138,9 +139,9 @@ async function main() {
     if (acuteCnt > 0) gateFailures.push(`acuteAngles=${acuteCnt}`);
     if (oddCnt > 0) gateFailures.push(`oddAngles=${oddCnt}`);
     if (dangling > 0) gateFailures.push(`danglingPoured=${dangling}`);
-    if (fmtVal && fmtVal.checked && !fmtVal.ok) {
-      gateFailures.push(`formatValidate(errors=${fmtVal.totalErrors},refDangling=${fmtVal.refDanglingCount})`);
-    }
+    // Fail-closed: when format validation is requested (default, unless --no-format-validate), it MUST have
+    // actually run (checked === true) and report zero errors and zero dangling refs.
+    gateFailures.push(...evaluateFormatGate(fmtVal, { required: !flags['no-format-validate'] }).failures);
     console.log(JSON.stringify({
       projectName: report.projectName,
       routingEngine: report.routingEngine,
@@ -213,6 +214,15 @@ async function main() {
     }
     if (!flags.quiet) process.stdout.write(md);
     if (!flags.fixture && !flags['allow-fail']) {
+      // Fail-closed for --format-validate: the official validator must have run and reported zero errors /
+      // zero dangling refs; an unchecked or missing result fails the gate.
+      if (flags['format-validate']) {
+        const fg = evaluateFormatGate(auditInput.formatValidation, { required: true });
+        if (!fg.ok) {
+          console.error(`GATE FAILED (audit --format-validate): ${fg.failures.join(', ')}`);
+          process.exit(2);
+        }
+      }
       if (report.summary.critical > 0) {
         console.error(`GATE FAILED (audit): ${report.summary.critical} CRITICAL findings (verdict=${report.summary.verdict})`);
         process.exit(2);
@@ -253,9 +263,9 @@ async function main() {
       validateFormat: !flags['no-format-validate'],
     });
     const gateFailures = [];
-    if (report.formatValidation && report.formatValidation.checked && !report.formatValidation.ok) {
-      gateFailures.push(`formatValidate(errors=${report.formatValidation.totalErrors},refDangling=${report.formatValidation.refDanglingCount})`);
-    }
+    // Fail-closed: when --no-format-validate is NOT passed, the official format validator must have run and
+    // reported zero errors and zero dangling refs. A missing / unchecked result fails the gate.
+    gateFailures.push(...evaluateFormatGate(report.formatValidation, { required: !flags['no-format-validate'] }).failures);
     for (const f of report.failedArtifacts || []) {
       gateFailures.push(`${f.format}:${f.reason}`);
     }

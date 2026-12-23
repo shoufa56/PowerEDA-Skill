@@ -1,0 +1,265 @@
+{
+  "schemaVersion": "powereda-verification/v1",
+  "version": "0.7.0",
+  "generatedAt": "2026-12-23T01:22:45.414Z",
+  "mode": "OFFLINE + live EDA evidence from the v0.7.0 baseline (out/ is gitignored; this is the committed summary)",
+  "capturePolicy": "Every live item records the capture time and sha256 of the exact out/ report files it was read from. Live items are snapshots of the v0.7.0 baseline (commit a903dcf) and were NOT re-captured after the round-2/round-3 fixes; the fixes are code+offline-verified only and wait for a JLCEDA Pro desktop re-run.",
+  "client": {
+    "name": "JLCEDA Pro",
+    "version": "4.1.128.eafc08c8",
+    "mode": "HALF_OFFLINE",
+    "node": "v22.22.0",
+    "platform": "win32"
+  },
+  "commands": [
+    "npm test",
+    "node scripts/run-all-cases.js",
+    "node scripts/run-all-cases.js --live",
+    "node bin/powereda.js audit --eprj3 <case>/<project>.eprj3 --spec <spec.json> --format-validate"
+  ],
+  "results": {
+    "offline": {
+      "unitTests": {
+        "files": 8,
+        "tests": 53,
+        "pass": 53,
+        "fail": 0,
+        "capturedAt": "2026-12-23T01:50:00.000Z"
+      },
+      "runner": {
+        "total": 13,
+        "commands": 8,
+        "checks": 5,
+        "allPassed": true,
+        "capturedAt": "2026-12-23T01:22:45.414Z",
+        "note": "OFFLINE ONLY tier (no lceda-pro, no out/ dependency for the half-bridge route check — uses tracked test/fixtures/halfbridge-rev4b-pads.json; a missing fixture FAILS). Covers HV 20.5/22/23mil boundaries, via 23mil policy, BOOT_A HV classification, shared HV/bootstrap pair classifier, fail-closed format gate, and a strict-23mil offline half-bridge route self-check via lib/audit/hv-route-check.js: symmetric isHvClearancePair over ALL candidate pairs (track↔track, track↔via, via↔via, track↔pad, via↔pad, pad↔pad on every route copper layer; crossing segments=0; local pin-escape exemption only)."
+      },
+      "hvPolicyFix": {
+        "unifiedThresholdMil": 23,
+        "changedFiles": [
+          "lib/pcb/rules.js",
+          "lib/calc/halfbridge.js",
+          "lib/audit/auditor.js",
+          "lib/pcb/grid-router.js",
+          "lib/audit/epcb-parser.js",
+          "lib/pcb/pipeline.js",
+          "bin/powereda.js",
+          "scripts/run-all-cases.js"
+        ],
+        "before": "calc=22 / hvTrackToTrack=23 / hvTrackToSmdPad=12 / hvViaToCopper=19 / PCB-02=23 (drifted); HV class SMD↔SMD relaxed to 6mil class-wide; BOOT_A wrongly exempt as high-side bootstrap; format gate fail-open on checked=false",
+        "after": "calc=23 / hvTrackToTrack=23 / hvTrackToSmdPad=23 / hvClass smdToSmd=23 / hvViaToCopper=23 / PCB-02=23 (single source getClearancePolicy); isHvClearancePair shared by router+parser; BOOT_A is PWR_HV and NOT low-delta; format gate fail-closed (evaluateFormatGate)",
+        "sharedPairClassifier": "lib/pcb/rules.js isHvClearancePair / isLowDeltaBootstrapPair / isHvNet consumed by grid-router.js and epcb-parser.js (track, via, pad, pour)",
+        "formatGate": "evaluateFormatGate() fail-closed: checked===true && totalErrors===0 && refDanglingCount===0 required when --format-validate is active; missing HV measurement -> PCB-02 WARNING (never falls back to LV min)",
+        "offlineRouteSelfCheck": {
+          "fixture": "test/fixtures/halfbridge-rev4b-pads.json",
+          "swToQ23Mil": 29.3,
+          "was": 20.5,
+          "threshold": "strict 23mil (no 23-0.5 slack)",
+          "acute": 0,
+          "segments": 216,
+          "vias": 90
+        },
+        "round3AuditCoverage": {
+          "lineLayers": "all copper layers (not only L1/L2; inner L15/L16 included)",
+          "pairCoverage": "track↔track, track↔via, via↔via, track↔pad, via↔pad, pad↔pad, track↔pour, via↔pour, pour↔pour",
+          "pourGeometry": "POUR.path rings via polyRings(); distSegToPour/distPointToPour enforce pointInFill() interior containment (inside foreign copper = 0mil; cutout holes measure edge gap; bbox fallback only when rings absent)",
+          "unroundedThreshold": "PCB-02 compares minHvClearanceRawMil (unrounded; 22.96mil → WARNING, display only rounds to 23.0)",
+          "missingHv": "half-bridge board always emits PCB-02; missing HV measurements → WARNING (never substitute LV minimum)",
+          "sameComponentExemption": "lib/audit/clearance.js clearanceOutsideEscape(): fixed 3mil local pin-escape radius only (never scales with track.width/2); 60mil wide track extending 25mil into neighboring same-component pad -> 0mil violation; grid-router.js same-component HV exemption also scoped to 3mil local escape zone",
+          "crossingSegments": "segment intersection returns 0mil (endpoint-only 90mil crossing false-pass impossible)",
+          "drcMatrix": "PowerEDA_Clr_HV explicitly sets every conductive-object cell (Track/SMD/TH/Via/Fill/Copper-Zone) from a 6mil default base; probed ≥ 0.5842mm",
+          "formatResponse": "lib/eda/client.js rejects {}, missing/non-numeric summary.error and malformed byCode/problems as checked:false, ok:false"
+        },
+        "liveBoardStillOld": {
+          "swToQ23Mil": 20.5,
+          "verdict": "PCB-02 WARNING",
+          "capturedAt": "2026-12-22T06:09:53.299Z",
+          "source": "out/v14_halfbridge/PowerEDA-HalfBridge-80V30A-REV4B_pcb_report.json (v0.7.0 baseline, not re-run)"
+        }
+      }
+    },
+    "live": {
+      "case1": {
+        "project": "PowerEDA-Buck-V14",
+        "capturedAt": {
+          "pcbReport": "2026-12-22T06:22:40.263Z",
+          "audit": "2026-12-22T06:22:42.473Z"
+        },
+        "source": {
+          "pcbReport": "out/v10_buck/PowerEDA-Buck-V14_pcb_report.json",
+          "audit": "out/v10_buck/audit_v14.json",
+          "pcbReportSha256_16": "84a4aebffa81b18c",
+          "auditSha256_16": "ed358ca30a6a207b"
+        },
+        "pcb": {
+          "placedComponentCount": 15,
+          "drcCount": 0,
+          "ratlinesTotal": 0,
+          "totalAcuteCount": 0,
+          "formatChecked": true,
+          "formatOk": true,
+          "formatErrors": 0,
+          "refDangling": 0
+        },
+        "audit": {
+          "totalChecks": 20,
+          "critical": 0,
+          "warning": 0,
+          "pass": 20,
+          "verdict": "PASS"
+        }
+      },
+      "case1Eco": {
+        "project": "PowerEDA-Buck-ECO-V14",
+        "capturedAt": {
+          "pcbReport": "2026-12-22T06:26:19.953Z",
+          "audit": "2026-12-22T06:27:39.358Z"
+        },
+        "source": {
+          "pcbReport": "out/v10_buck_eco/PowerEDA-Buck-ECO-V14_pcb_report.json",
+          "audit": "out/v10_buck_eco/audit_v14.json",
+          "pcbReportSha256_16": "9cd7371de9d12227",
+          "auditSha256_16": "ff595f0690f7c8a7"
+        },
+        "pcb": {
+          "placedComponentCount": 15,
+          "drcCount": 0,
+          "ratlinesTotal": 0,
+          "totalAcuteCount": 0,
+          "formatChecked": true,
+          "formatOk": false,
+          "formatErrors": 1,
+          "refDangling": 1
+        },
+        "evidenceConflict": "旧 PCB 报告 formatOk=false / 1 ERROR / 1 REF_DANGLING（capturedAt 2026-12-22T06:26:19.953Z）比较晚 audit PASS（capturedAt 2026-12-22T06:27:39.358Z）早，两份报告采集时间不同一：ECO 格式证据存在时间差/待同工程复验，不得宣称 FMT-01/02 全绿。",
+        "audit": {
+          "totalChecks": 19,
+          "critical": 0,
+          "warning": 3,
+          "pass": 16,
+          "verdict": "PASS_WITH_WARNINGS"
+        }
+      },
+      "case2": {
+        "project": "PowerEDA-Boost-V14",
+        "capturedAt": {
+          "pcbReport": "2026-12-22T06:23:25.941Z",
+          "audit": "2026-12-22T06:23:28.065Z"
+        },
+        "source": {
+          "pcbReport": "out/v11_boost/PowerEDA-Boost-V14_pcb_report.json",
+          "audit": "out/v11_boost/audit_v14.json",
+          "pcbReportSha256_16": "33fdc239827e7abc",
+          "auditSha256_16": "7aceccabfee29662"
+        },
+        "pcb": {
+          "placedComponentCount": 15,
+          "drcCount": 0,
+          "ratlinesTotal": 0,
+          "totalAcuteCount": 0,
+          "formatChecked": true,
+          "formatOk": true,
+          "formatErrors": 0,
+          "refDangling": 0
+        },
+        "audit": {
+          "totalChecks": 20,
+          "critical": 0,
+          "warning": 2,
+          "pass": 18,
+          "verdict": "PASS_WITH_WARNINGS"
+        }
+      },
+      "case3": {
+        "project": "PowerEDA-Rect-V14",
+        "capturedAt": {
+          "pcbReport": "2026-12-22T06:24:10.255Z",
+          "audit": "2026-12-22T06:24:12.400Z"
+        },
+        "source": {
+          "pcbReport": "out/v10_rect/PowerEDA-Rect-V14_pcb_report.json",
+          "audit": "out/v10_rect/audit_v14.json",
+          "pcbReportSha256_16": "ba4a8ad6ae8d89e7",
+          "auditSha256_16": "8da7b9f92d12f802"
+        },
+        "pcb": {
+          "placedComponentCount": 10,
+          "drcCount": 0,
+          "ratlinesTotal": 0,
+          "totalAcuteCount": 0,
+          "formatChecked": true,
+          "formatOk": true,
+          "formatErrors": 0,
+          "refDangling": 0
+        },
+        "audit": {
+          "totalChecks": 16,
+          "critical": 0,
+          "warning": 0,
+          "pass": 16,
+          "verdict": "PASS"
+        }
+      },
+      "case5": {
+        "project": "PowerEDA-Buck4L-Pro-V14",
+        "capturedAt": {
+          "pcbReport": "2026-12-22T06:08:36.038Z",
+          "audit": "2026-12-22T06:08:38.494Z"
+        },
+        "source": {
+          "pcbReport": "out/v13_buck_pro/PowerEDA-Buck4L-Pro-V14_pcb_report.json",
+          "audit": "out/v13_buck_pro/audit_v14.json",
+          "pcbReportSha256_16": "c385d6d0bdac2342",
+          "auditSha256_16": "89cfebb4d2e09e35"
+        },
+        "pcb": {
+          "placedComponentCount": 27,
+          "drcCount": 0,
+          "ratlinesTotal": 0,
+          "totalAcuteCount": 0,
+          "formatChecked": true,
+          "formatOk": true,
+          "formatErrors": 0,
+          "refDangling": 0
+        },
+        "audit": {
+          "totalChecks": 22,
+          "critical": 0,
+          "warning": 0,
+          "pass": 22,
+          "verdict": "PASS"
+        }
+      },
+      "case6": {
+        "project": "PowerEDA-HalfBridge-80V30A-REV4B",
+        "capturedAt": {
+          "pcbReport": "2026-12-22T06:09:53.299Z",
+          "audit": "2026-12-22T06:09:55.752Z"
+        },
+        "source": {
+          "pcbReport": "out/v14_halfbridge/PowerEDA-HalfBridge-80V30A-REV4B_pcb_report.json",
+          "audit": "out/v14_halfbridge/audit_rev4b.json",
+          "pcbReportSha256_16": "1bdb89416d73ec52",
+          "auditSha256_16": "ac8fff83f51dff8a"
+        },
+        "pcb": {
+          "placedComponentCount": 41,
+          "drcCount": 0,
+          "ratlinesTotal": 0,
+          "totalAcuteCount": 0,
+          "formatChecked": true,
+          "formatOk": true,
+          "formatErrors": 0,
+          "refDangling": 0
+        },
+        "audit": {
+          "totalChecks": 18,
+          "critical": 0,
+          "warning": 2,
+          "pass": 16,
+          "verdict": "PASS_WITH_WARNINGS"
+        }
+      }
+    }
+  }
+}

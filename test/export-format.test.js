@@ -12,7 +12,7 @@ const {
   decodeTabularBuffer,
 } = require('../lib/eda/exporter');
 const { EdaClient } = require('../lib/eda/client');
-const { auditPowerDesign } = require('../lib/audit/auditor');
+const { auditPowerDesign, evaluateFormatGate } = require('../lib/audit/auditor');
 
 function withTempDir(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'powereda-export-test-'));
@@ -147,4 +147,55 @@ test('PowerEDA Auditor FMT-02 emits PASS, WARNING (REF_DANGLING), and CRITICAL (
   const fCrit = repCrit.findings.find((f) => f.id === 'FMT-02');
   assert.equal(fCrit.severity, 'CRITICAL');
   assert.equal(repCrit.summary.verdict, 'FAIL');
+});
+
+
+test('Format-validate gate is fail-closed: unchecked/missing result fails when required, passes only with 0 errors', () => {
+  // required (default): must be checked === true with ok + 0 errors / 0 dangling
+  assert.equal(evaluateFormatGate({ checked: true, ok: true, totalErrors: 0, refDanglingCount: 0 }, { required: true }).ok, true);
+  assert.equal(evaluateFormatGate({ checked: true, ok: false, totalErrors: 1, refDanglingCount: 0 }, { required: true }).ok, false);
+  assert.equal(evaluateFormatGate({ checked: true, ok: false, totalErrors: 0, refDanglingCount: 2 }, { required: true }).ok, false);
+  // fail-open traps: missing object, checked:false, error-only result
+  for (const bad of [null, undefined, {}, { checked: false }, { checked: false, error: 'bridge down' }, { ok: true }]) {
+    const g = evaluateFormatGate(bad, { required: true });
+    assert.equal(g.ok, false, 'fail-closed gate must reject: ' + JSON.stringify(bad));
+    assert.ok(g.failures[0].includes('not-checked'));
+  }
+  // explicit opt-out (--no-format-validate): missing/unchecked is allowed
+  assert.equal(evaluateFormatGate(null, { required: false }).ok, true);
+  assert.equal(evaluateFormatGate({ checked: false }, { required: false }).ok, true);
+  // but an actually-run failing validation still fails even when not required
+  assert.equal(evaluateFormatGate({ checked: true, ok: false, totalErrors: 2, refDanglingCount: 0 }, { required: false }).ok, false);
+});
+
+test('EdaClient format validation fails closed on an empty {} or malformed CLI response', () => {
+  withTempDir((dir) => {
+    const eprj = path.join(dir, 'Demo.eprj3');
+    fs.mkdirSync(path.join(dir, 'sch'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'pcb'), { recursive: true });
+    fs.writeFileSync(eprj, '{}');
+    fs.writeFileSync(path.join(dir, 'pcb', 'PCB1.epcb2'), 'dummy');
+
+    // Direct formatValidate must reject malformed responses instead of returning them.
+    const raw = Object.create(EdaClient.prototype);
+    raw.run = () => ({ ok: true, value: {} });
+    assert.throws(() => raw.formatValidate('x.epcb2'), /malformed/);
+    raw.run = () => ({ ok: true, value: { summary: { warning: 0 } } });
+    assert.throws(() => raw.formatValidate('x.epcb2'), /malformed/);
+    raw.run = () => ({ ok: true, value: { summary: { error: '0', warning: 0 } } });
+    assert.throws(() => raw.formatValidate('x.epcb2'), /malformed/);
+    raw.run = () => ({ ok: true, value: { summary: { error: 0, warning: 0, byCode: [] } } });
+    assert.throws(() => raw.formatValidate('x.epcb2'), /malformed/);
+
+    // validateProjectFormat must surface checked:false / ok:false (gate then fails closed).
+    for (const bad of [{}, { ok: true }, { summary: null }, { summary: { warning: 0 } }, { summary: { error: '0' } }]) {
+      const mock = Object.create(EdaClient.prototype);
+      mock.formatValidate = () => bad;
+      const res = mock.validateProjectFormat(eprj, { lenient: true });
+      assert.equal(res.checked, false, `malformed response ${JSON.stringify(bad)} must not be treated as checked`);
+      assert.equal(res.ok, false);
+      assert.match(res.error, /malformed|failed/);
+      assert.equal(evaluateFormatGate(res, { required: true }).ok, false, 'gate must reject unchecked/malformed format result');
+    }
+  });
 });
