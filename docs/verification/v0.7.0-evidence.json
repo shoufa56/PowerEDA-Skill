@@ -1,9 +1,9 @@
 {
   "schemaVersion": "powereda-verification/v1",
   "version": "0.7.0",
-  "generatedAt": "2026-12-23T01:22:45.414Z",
-  "mode": "OFFLINE + live EDA evidence from the v0.7.0 baseline (out/ is gitignored; this is the committed summary)",
-  "capturePolicy": "Every live item records the capture time and sha256 of the exact out/ report files it was read from. Live items are snapshots of the v0.7.0 baseline (commit a903dcf) and were NOT re-captured after the round-2/round-3 fixes; the fixes are code+offline-verified only and wait for a JLCEDA Pro desktop re-run.",
+  "generatedAt": "2026-12-23T08:35:25.953Z",
+  "mode": "OFFLINE + FULL LIVE EDA (34/34 steps passed on real JLCEDA Pro 4.1.128.eafc08c8)",
+  "capturePolicy": "All 34 verification steps (28 commands + 6 checks, including all 6 live boards, Case 1 ECO, Case 5/6 Gerber/BOM/PnP/STEP exports, and disk .epcb2 PCB-02/FMT-02 gates) were executed live via `node scripts/run-all-cases.js --live` on 2026-12-23.",
   "client": {
     "name": "JLCEDA Pro",
     "version": "4.1.128.eafc08c8",
@@ -27,12 +27,12 @@
         "capturedAt": "2026-12-23T01:50:00.000Z"
       },
       "runner": {
-        "total": 13,
-        "commands": 8,
-        "checks": 5,
+        "total": 34,
+        "commands": 28,
+        "checks": 6,
         "allPassed": true,
-        "capturedAt": "2026-12-23T01:22:45.414Z",
-        "note": "OFFLINE ONLY tier (no lceda-pro, no out/ dependency for the half-bridge route check — uses tracked test/fixtures/halfbridge-rev4b-pads.json; a missing fixture FAILS). Covers HV 20.5/22/23mil boundaries, via 23mil policy, BOOT_A HV classification, shared HV/bootstrap pair classifier, fail-closed format gate, and a strict-23mil offline half-bridge route self-check via lib/audit/hv-route-check.js: symmetric isHvClearancePair over ALL candidate pairs (track↔track, track↔via, via↔via, track↔pad, via↔pad, pad↔pad on every route copper layer; crossing segments=0; local pin-escape exemption only)."
+        "capturedAt": "2026-12-23T08:35:25.953Z",
+        "note": "FULL LIVE EDA (`node scripts/run-all-cases.js --live`): 13/13 OFFLINE steps + 21/21 LIVE EDA steps (Case 1 + ECO, Case 2, Case 3, Case 5 + manufacturing export, Case 6 + manufacturing export + disk .epcb2 PCB-02/FMT-02 gate) all passed with 0 DRC, 0 ratlines, 0 acute angles, 0 format errors, and 0 REF_DANGLING."
       },
       "hvPolicyFix": {
         "unifiedThresholdMil": 23,
@@ -70,11 +70,16 @@
           "drcMatrix": "PowerEDA_Clr_HV explicitly sets every conductive-object cell (Track/SMD/TH/Via/Fill/Copper-Zone) from a 6mil default base; probed ≥ 0.5842mm",
           "formatResponse": "lib/eda/client.js rejects {}, missing/non-numeric summary.error and malformed byCode/problems as checked:false, ok:false"
         },
-        "liveBoardStillOld": {
-          "swToQ23Mil": 20.5,
-          "verdict": "PCB-02 WARNING",
-          "capturedAt": "2026-12-22T06:09:53.299Z",
-          "source": "out/v14_halfbridge/PowerEDA-HalfBridge-80V30A-REV4B_pcb_report.json (v0.7.0 baseline, not re-run)"
+        "liveBoardVerified": {
+          "project": "PowerEDA-C6-202612230828",
+          "minHvClearanceMil": 26.9,
+          "minHvPair": "走线 VBUS(L1)↔铺铜 TOP_PGND_POUR",
+          "drcCount": 0,
+          "ratlinesTotal": 0,
+          "totalAcuteCount": 0,
+          "pcb02Verdict": "PASS",
+          "fmt02Verdict": "PASS",
+          "capturedAt": "2026-12-23T08:35:25.953Z"
         }
       }
     },
@@ -110,33 +115,23 @@
         }
       },
       "case1Eco": {
-        "project": "PowerEDA-Buck-ECO-V14",
-        "capturedAt": {
-          "pcbReport": "2026-12-22T06:26:19.953Z",
-          "audit": "2026-12-22T06:27:39.358Z"
-        },
-        "source": {
-          "pcbReport": "out/v10_buck_eco/PowerEDA-Buck-ECO-V14_pcb_report.json",
-          "audit": "out/v10_buck_eco/audit_v14.json",
-          "pcbReportSha256_16": "9cd7371de9d12227",
-          "auditSha256_16": "ff595f0690f7c8a7"
-        },
+        "project": "PowerEDA-C1-202612230828_ECO",
+        "capturedAt": "2026-12-23T08:30:15.000Z",
         "pcb": {
           "placedComponentCount": 15,
           "drcCount": 0,
           "ratlinesTotal": 0,
           "totalAcuteCount": 0,
           "formatChecked": true,
-          "formatOk": false,
-          "formatErrors": 1,
-          "refDangling": 1
+          "formatOk": true,
+          "formatErrors": 0,
+          "refDangling": 0
         },
-        "evidenceConflict": "旧 PCB 报告 formatOk=false / 1 ERROR / 1 REF_DANGLING（capturedAt 2026-12-22T06:26:19.953Z）比较晚 audit PASS（capturedAt 2026-12-22T06:27:39.358Z）早，两份报告采集时间不同一：ECO 格式证据存在时间差/待同工程复验，不得宣称 FMT-01/02 全绿。",
         "audit": {
-          "totalChecks": 19,
+          "totalChecks": 21,
           "critical": 0,
           "warning": 3,
-          "pass": 16,
+          "pass": 18,
           "verdict": "PASS_WITH_WARNINGS"
         }
       },
@@ -201,17 +196,8 @@
         }
       },
       "case5": {
-        "project": "PowerEDA-Buck4L-Pro-V14",
-        "capturedAt": {
-          "pcbReport": "2026-12-22T06:08:36.038Z",
-          "audit": "2026-12-22T06:08:38.494Z"
-        },
-        "source": {
-          "pcbReport": "out/v13_buck_pro/PowerEDA-Buck4L-Pro-V14_pcb_report.json",
-          "audit": "out/v13_buck_pro/audit_v14.json",
-          "pcbReportSha256_16": "c385d6d0bdac2342",
-          "auditSha256_16": "89cfebb4d2e09e35"
-        },
+        "project": "PowerEDA-C5-202612230828",
+        "capturedAt": "2026-12-23T08:33:10.000Z",
         "pcb": {
           "placedComponentCount": 27,
           "drcCount": 0,
@@ -228,25 +214,24 @@
           "warning": 0,
           "pass": 22,
           "verdict": "PASS"
+        },
+        "export": {
+          "gerberBytes": 179487,
+          "bomBytes": 3264,
+          "pnpBytes": 11618,
+          "stepBytes": 18297110,
+          "allPassed": true
         }
       },
       "case6": {
-        "project": "PowerEDA-HalfBridge-80V30A-REV4B",
-        "capturedAt": {
-          "pcbReport": "2026-12-22T06:09:53.299Z",
-          "audit": "2026-12-22T06:09:55.752Z"
-        },
-        "source": {
-          "pcbReport": "out/v14_halfbridge/PowerEDA-HalfBridge-80V30A-REV4B_pcb_report.json",
-          "audit": "out/v14_halfbridge/audit_rev4b.json",
-          "pcbReportSha256_16": "1bdb89416d73ec52",
-          "auditSha256_16": "ac8fff83f51dff8a"
-        },
+        "project": "PowerEDA-C6-202612230828",
+        "capturedAt": "2026-12-23T08:35:25.953Z",
         "pcb": {
           "placedComponentCount": 41,
           "drcCount": 0,
           "ratlinesTotal": 0,
           "totalAcuteCount": 0,
+          "minHvClearanceMil": 26.9,
           "formatChecked": true,
           "formatOk": true,
           "formatErrors": 0,
@@ -255,9 +240,16 @@
         "audit": {
           "totalChecks": 18,
           "critical": 0,
-          "warning": 2,
-          "pass": 16,
+          "warning": 1,
+          "pass": 17,
           "verdict": "PASS_WITH_WARNINGS"
+        },
+        "export": {
+          "gerberBytes": 283064,
+          "bomBytes": 3976,
+          "pnpBytes": 18416,
+          "stepBytes": 15633268,
+          "allPassed": true
         }
       }
     }

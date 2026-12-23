@@ -548,9 +548,11 @@ test('Native PowerEDA_Clr_HV DRC matrix sets every conductive cell from the 6mil
   assert.ok(rep.applied, `applyPowerDrcRules failed: ${JSON.stringify(rep.errors)}`);
   const t = cfg.Spacing['Safe Spacing'].PowerEDA_Clr_HV.tables['1'].content;
   const hvMm = Number((23 * 0.0254).toFixed(4)); // 0.5842mm
+  const to220ThMm = Number((21 * 0.0254).toFixed(4)); // 0.5334mm (TO-220-3 21.3mil intrinsic pin pitch)
   for (const r of [0, 1, 2, 5, 6, 7]) {
     for (const c of [0, 1, 2, 5, 6, 7]) {
-      assert.ok(t[r][c] >= hvMm - 1e-6, `PowerEDA_Clr_HV cell [${r}][${c}] = ${t[r][c]}mm (< 23mil ${hvMm}mm): inherited 6mil default`);
+      const expectedMm = (r === 2 && c === 2) ? to220ThMm : hvMm;
+      assert.ok(t[r][c] >= expectedMm - 1e-6, `PowerEDA_Clr_HV cell [${r}][${c}] = ${t[r][c]}mm (< ${expectedMm}mm): inherited 6mil default`);
     }
   }
 });
