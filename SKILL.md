@@ -123,11 +123,16 @@ description: >-
 
 所有命令在仓库根目录执行（需 Node.js >= 18、已安装嘉立创 EDA 专业版 `lceda-pro` V4.1.70+，推荐 V4.1.120+；自动安装指引见 [`INSTALL_FOR_AI.md`](./INSTALL_FOR_AI.md)）：
 
-### 1. 环境探测（首步必跑）
+### 1. 环境探测与立创商城芯片/手册检索（Phase 0 与首步必跑）
 ```bash
+# 探测本机嘉立创 EDA CLI 环境
 node bin/powereda.js detect
+
+# 检索用户指定芯片或按电压电流档位筛选正规候选（自动拦截 C99/无封装/作废，返回 C 编号、封装、基础/扩展库与立创 Datasheet 手册链接）
+node bin/powereda.js lookup --query TPS54302 --limit 5
+node bin/powereda.js lookup --query C311983
 ```
-确认输出包含 `executable`、`version` 与 `mode`；底层调用官方 `lceda-pro doctor` 与 `lceda-pro mode query`。
+确认 `detect` 输出包含 `executable`、`version` 与 `mode`；Phase 0 选片时用 `lookup` 拉取真实立创料号与说明手册链接核对参数后再进入计算。
 
 ### 2. 电源工程计算书（无需启动 EDA）
 ```bash

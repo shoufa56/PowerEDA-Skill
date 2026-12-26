@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isVerifiedLcscDevice, pickCatalogInductor, pickCatalogResistor, VERIFIED_CATALOG } = require('../lib/parts/lcsc-selector');
+const { isVerifiedLcscDevice, pickCatalogInductor, pickCatalogResistor, formatLookupCandidate, VERIFIED_CATALOG } = require('../lib/parts/lcsc-selector');
 const { buildSchematicBlueprint } = require('../lib/schematic/topologies');
 const { calculatePowerDesign } = require('../lib/calc');
 
@@ -46,4 +46,30 @@ test('Schematic blueprints keep all components cleanly inside A4 sheet bounds', 
       assert.ok(p.y >= 120 && p.y <= 720, `${s.topology} ${p.ref} y=${p.y} out of A4 bounds`);
     }
   }
+});
+
+test('formatLookupCandidate extracts LCSC C-ID, Datasheet URL, JLCPCB part class, and search fallback', () => {
+  const cand = formatLookupCandidate(
+    {
+      supplierId: 'C311983',
+      name: 'TPS54302DDCR',
+      footprintName: 'SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL',
+      symbolUuid: 'sym1',
+      footprintUuid: 'fp1',
+    },
+    {
+      otherProperty: {
+        Manufacturer: 'Texas Instruments',
+        'Manufacturer Part': 'TPS54302DDCR',
+        'JLCPCB Part Class': 'Extended Part',
+        Datasheet: 'https://item.szlcsc.com/datasheet/TPS54302DDCR/326699.html',
+        Description: '4.5V~28V 3A Synchronous Buck',
+      },
+    }
+  );
+  assert.equal(cand.supplierId, 'C311983');
+  assert.equal(cand.manufacturer, 'Texas Instruments');
+  assert.equal(cand.jlcpcbPartClass, 'Extended Part');
+  assert.equal(cand.datasheetUrl, 'https://item.szlcsc.com/datasheet/TPS54302DDCR/326699.html');
+  assert.equal(cand.lcscSearchUrl, 'https://so.szlcsc.com/global.html?k=C311983');
 });

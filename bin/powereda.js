@@ -7,6 +7,7 @@ const pkg = require('../package.json');
 const { calculatePowerDesign, renderCalculationMarkdown, validatePowerSpec } = require('../lib/calc');
 const { EdaClient } = require('../lib/eda/client');
 const { exportManufacturingFiles } = require('../lib/eda/exporter');
+const { lookupLcscParts } = require('../lib/parts/lcsc-selector');
 const { generatePowerSchematic } = require('../lib/schematic/builder');
 const { routePowerPcb } = require('../lib/pcb/pipeline');
 const { auditPowerDesign, renderAuditMarkdown, evaluateFormatGate } = require('../lib/audit/auditor');
@@ -32,6 +33,7 @@ function usage() {
 
 Usage:
   node bin/powereda.js detect
+  node bin/powereda.js lookup   --query <part-or-C-id> [--limit <n>]
   node bin/powereda.js calc     --spec <spec.json> [--out <calc.json>] [--md <calc.md>]
   node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless | --live-ui] [--allow-fail]
   node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--no-format-validate] [--allow-fail]
@@ -51,6 +53,19 @@ async function main() {
   if (cmd === 'detect') {
     const client = new EdaClient();
     console.log(JSON.stringify(client.detect(), null, 2));
+    return;
+  }
+  if (cmd === 'lookup') {
+    if (!flags.query) throw new Error('lookup requires --query <part-or-C-id>');
+    const res = await lookupLcscParts({
+      query: flags.query,
+      limit: flags.limit ? Number(flags.limit) : 5,
+    });
+    console.log(JSON.stringify(res, null, 2));
+    if (res.matchedCount === 0 && !flags['allow-fail']) {
+      console.error(`GATE FAILED (lookup): no verified LCSC parts found for "${flags.query}"`);
+      process.exit(2);
+    }
     return;
   }
   if (cmd === 'calc') {
