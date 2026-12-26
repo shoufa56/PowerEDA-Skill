@@ -24,7 +24,7 @@
 
 ## 4. 每次改动的最小验收清单
 ```bash
-npm test                          # 全部 66 项离线单元测试通过（含 v0.8.0 安全审查 7 大埋错验证与发布防篡改门禁）
+npm test                          # 全部 102 项离线单元测试通过（含原有 66 项安全与布线回归 + v0.9.0 阶段二 36 项只读 PCB 布线质量分析验证）
 node scripts/run-all-cases.js     # 离线计算 + 隐患板审查 + HV 口径 + 离线布线全通过（不调用 lceda-pro）
 ```
 - **严禁混淆离线测试与嘉立创 EDA 实机验证**：`npm test` 与 `node scripts/run-all-cases.js` 为离线确定性验证（CI 自动运行）；涉及真实 `.eprj3` 生成/布线/制造导出时须实机运行 `node scripts/run-all-cases.js --live`；

@@ -15,7 +15,7 @@ description: >-
 
 # PowerEDA-Skill：电源设计、裕量审查与增量改版 Agent Skill
 
-> `#嘉立创EDA AI生态热身赛` · 版本 `v0.8.0`  
+> `#嘉立创EDA AI生态热身赛` · 版本 `v0.9.0`  
 > **官方 EDA 接入协议来源**：基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，V4.1.70+，推荐 V4.1.120+；零第三方 `.eext` 插件与外部 MCP）。
 
 本 Skill 用于指导任意主流大模型 / Agent 宿主（Antigravity、Codex、Claude Code、Cursor、Trae、QoderWork 等）调用 `PowerEDA-Skill` 工具链与嘉立创 EDA 专业版官方 CLI，完成从自然语言电源需求到可打样 `.eprj3` 工程的设计、审查与改版闭环。
@@ -174,6 +174,9 @@ node bin/powereda.js audit --fixture examples/case4-flawed-board-audit/flawed_bu
 # 严格 5 态放行门禁（PASS / WARNING / CRITICAL / UNKNOWN / N/A），CRITICAL 或 UNKNOWN 自动返回退出码 2 禁止放行
 node bin/powereda.js safety-audit --manifest out/proj/<ProjectName>_manifest.json --safety-profile safety.json --gerber out/proj/manufacturing/<ProjectName>_Gerber.zip --md out/proj/safety_report.md
 node bin/powereda.js safety-audit --fixture examples/case7-safety-flawed-boards/flawed_hv_insulation_and_protection.json
+
+# 运行独立只读 PCB 布线质量与电力电子拓扑分析（v0.9.0：20 项加权检查、独立三态 verdict ANALYSIS_PASS/BLOCKED/INCOMPLETE、功率回路/栅极驱动/Kelvin 采样/开关节点/5 类地平面/Gerber 特征配准）
+node bin/powereda.js routing-review --eprj3 <path/to/board.eprj3> --spec <spec.json> --gerber <optional_Gerber.zip> --min-clearance-mil 6 --out out/routing_review.json --md out/routing_review.md
 ```
 
 ### 6. 一键导出制造文件（调试导出 vs `--release` 正式安全签核导出）
@@ -213,7 +216,7 @@ node bin/powereda.js revise \
 ### 9. 验证口径：离线门禁 vs 实机 EDA（不要混用）
 ```bash
 # 离线门禁（任意 Node.js ≥ 18 环境可跑，不调用 lceda-pro）
-npm test                       # 66 项单元测试（含半桥 HV 间距边界、铺铜短路/多边形距离、格式负测与 v0.8.0 独立安全审查 7 大埋错验证及发布防篡改门禁）
+npm test                       # 102 项单元测试（含原有 66 项 + v0.9.0 阶段二 36 项只读 PCB 布线质量与拓扑分析测试）
 node scripts/run-all-cases.js  # 6 样例 calc 结构校验 + Case 4 隐患板 + HV 口径 + 半桥离线布线自检
 
 # 实机 EDA 全流程（需本机 lceda-pro；含 Case 5/6 的 export 制造导出与 --format-validate 门禁）

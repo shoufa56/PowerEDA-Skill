@@ -12,6 +12,7 @@ const { generatePowerSchematic } = require('../lib/schematic/builder');
 const { routePowerPcb } = require('../lib/pcb/pipeline');
 const { auditPowerDesign, renderAuditMarkdown, evaluateFormatGate } = require('../lib/audit/auditor');
 const { runSafetyReview, renderSafetyMarkdown, verifyReleaseSignOff } = require('../lib/safety');
+const { runPcbRoutingReview, renderRoutingReviewMarkdown } = require('../lib/pcb-routing-review');
 const { revisePowerProject, renderEcoMarkdown } = require('../lib/revise/reviser');
 
 function parseArgs(argv) {
@@ -40,6 +41,7 @@ Usage:
   node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--no-format-validate] [--allow-fail]
   node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>] [--format-validate] [--strict | --allow-fail]
   node bin/powereda.js safety-audit (--manifest <manifest.json> | --eprj3 <path> --spec <spec.json> | --fixture <safety_fixture.json>) [--safety-profile <safety.json>] [--gerber <board_Gerber.zip>] [--project-version <ver>] [--out <safety.json>] [--md <safety.md>] [--strict | --allow-fail]
+  node bin/powereda.js routing-review (--eprj3 <path> | --epcb2 <path> | --manifest <manifest.json>) [--esch2 <path>] [--spec <spec.json>] [--topology buck|boost|halfbridge] [--gerber <board_Gerber.zip>] [--min-clearance-mil <n>] [--skip-mfg] [--out <review.json>] [--md <review.md>] [--quiet] [--allow-fail]
   node bin/powereda.js export   (--manifest <manifest.json> | --eprj3 <path>) [--out-dir <dir>] [--prefix <name>] [--formats gerber,bom,pnp,step] [--bom-format csv|xlsx] [--pnp-format csv|xlsx] [--pnp-unit mm|mil] [--headless | --live-ui] [--no-format-validate] [--release --safety-report <safety.json> [--sign-off <signoff.json>] [--gerber <gerber.zip>] [--project-version <ver>] [--verify-only]] [--allow-fail]
   node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--allow-fail]
   node bin/powereda.js help
@@ -454,6 +456,61 @@ async function main() {
     if ((eco.pcbReport?.bodyClearanceVerification?.collisionCount ?? 0) > 0) ecoGateFailures.push(`collisions=${eco.pcbReport.bodyClearanceVerification.collisionCount}`);
     if (ecoGateFailures.length && !flags['allow-fail']) {
       console.error(`GATE FAILED (revise): ${ecoGateFailures.join(', ')}`);
+      process.exit(2);
+    }
+    return;
+  }
+  if (cmd === 'routing-review') {
+    let eprj3Path = flags.eprj3 || null;
+    let epcb2Path = flags.epcb2 || null;
+    let esch2Paths = flags.esch2 ? String(flags.esch2).split(',').map((s) => s.trim()).filter(Boolean) : null;
+    let spec = null;
+    let specPath = flags.spec || null;
+    let title = 'PowerEDA PCB 布线质量与拓扑审查报告';
+
+    if (flags.manifest) {
+      const m = JSON.parse(fs.readFileSync(flags.manifest, 'utf8'));
+      eprj3Path = eprj3Path || m.eprj3Path;
+      spec = m.calc?.spec || null;
+      title = `PowerEDA PCB 布线质量审查报告 — ${m.projectName}`;
+    } else if (eprj3Path) {
+      title = `PowerEDA PCB 布线质量审查报告 — ${path.basename(eprj3Path)}`;
+    } else if (epcb2Path) {
+      title = `PowerEDA PCB 布线质量审查报告 — ${path.basename(epcb2Path)}`;
+    } else {
+      throw new Error('routing-review requires --eprj3 <path>, --epcb2 <path>, or --manifest <manifest.json>');
+    }
+
+    const designRules = {};
+    if (flags['min-clearance-mil'] != null) {
+      designRules.minClearanceMil = Number(flags['min-clearance-mil']);
+    }
+
+    const report = runPcbRoutingReview({
+      eprj3Path,
+      epcb2Path,
+      esch2Paths,
+      spec,
+      specPath,
+      topology: flags.topology || null,
+      gerberPath: flags.gerber || null,
+      skipManufacturing: Boolean(flags['skip-mfg']),
+      designRules,
+    });
+    const md = renderRoutingReviewMarkdown(report, title);
+    if (flags.out) {
+      fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+      fs.writeFileSync(flags.out, JSON.stringify(report, null, 2), 'utf8');
+    }
+    if (flags.md) {
+      fs.mkdirSync(path.dirname(path.resolve(flags.md)), { recursive: true });
+      fs.writeFileSync(flags.md, md, 'utf8');
+    }
+    if (!flags.quiet) process.stdout.write(md);
+    if (!flags['allow-fail'] && report.verdict !== 'ANALYSIS_PASS') {
+      console.error(
+        `ROUTING REVIEW GATE (${report.verdict}): score=${report.score.earnedPoints}/${report.score.evaluableMaxPoints} (coverage=${report.score.coveragePct}%)`
+      );
       process.exit(2);
     }
     return;
