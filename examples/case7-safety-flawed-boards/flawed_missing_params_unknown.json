@@ -1,0 +1,22 @@
+{
+  "name": "Incomplete Spec & Missing Safety Parameters (Must Trigger UNKNOWN, NEVER PASS)",
+  "spec": {
+    "topology": "buck",
+    "vinMin": 18,
+    "vinNom": 24,
+    "vinMax": 28,
+    "vout": 5,
+    "iout": 3,
+    "fswKHz": 400,
+    "vref": 0.596
+  },
+  "safetyProfile": {},
+  "parts": [
+    { "ref": "U1", "category": "ic_buck", "name": "UNKNOWN_BUCK", "supplierId": "C311983", "ratings": {} },
+    { "ref": "L1", "category": "inductor", "name": "L_NO_RATING", "supplierId": "C16853", "ratings": {} },
+    { "ref": "C1", "category": "capacitor", "name": "C_NO_VOLTAGE", "supplierId": "C13585", "ratings": { "capUF": 10 } },
+    { "ref": "D1", "category": "tvs", "name": "TVS_NO_VC", "supplierId": "C357961", "ratings": {} },
+    { "ref": "F1", "category": "fuse", "name": "FUSE_NO_VMAX", "supplierId": "C49196649", "ratings": {} },
+    { "ref": "J1", "category": "connector", "name": "CONN_NO_IMAX", "supplierId": "C474881", "ratings": {} }
+  ]
+}

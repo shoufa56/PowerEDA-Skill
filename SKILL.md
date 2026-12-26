@@ -169,6 +169,11 @@ node scripts/desktop-capture.js <path/to/board.eprj3> out/desktop board
 
 # 运行隐患板对照案例
 node bin/powereda.js audit --fixture examples/case4-flawed-board-audit/flawed_buck.json
+
+# 运行独立打板前安全审查（Pre-Fabrication Safety Review：SAFE-01~14 绝缘协调与 FMEA + 器件应力 + 多工况热矩阵 + 过孔载流 + EMI 回流 + Gerber 制造复核 + 首板测试计划）
+# 严格 5 态放行门禁（PASS / WARNING / CRITICAL / UNKNOWN / N/A），CRITICAL 或 UNKNOWN 自动返回退出码 2 禁止放行
+node bin/powereda.js safety-audit --manifest out/proj/<ProjectName>_manifest.json --safety-profile safety.json --gerber out/proj/manufacturing/<ProjectName>_Gerber.zip --md out/proj/safety_report.md
+node bin/powereda.js safety-audit --fixture examples/case7-safety-flawed-boards/flawed_hv_insulation_and_protection.json
 ```
 
 ### 6. 一键导出制造文件（Gerber / BOM / SMT 坐标 / 3D STEP）与产物完整性校验

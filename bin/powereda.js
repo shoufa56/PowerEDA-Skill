@@ -11,6 +11,7 @@ const { lookupLcscParts } = require('../lib/parts/lcsc-selector');
 const { generatePowerSchematic } = require('../lib/schematic/builder');
 const { routePowerPcb } = require('../lib/pcb/pipeline');
 const { auditPowerDesign, renderAuditMarkdown, evaluateFormatGate } = require('../lib/audit/auditor');
+const { runSafetyReview, renderSafetyMarkdown } = require('../lib/safety');
 const { revisePowerProject, renderEcoMarkdown } = require('../lib/revise/reviser');
 
 function parseArgs(argv) {
@@ -38,6 +39,7 @@ Usage:
   node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless | --live-ui] [--allow-fail]
   node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--no-format-validate] [--allow-fail]
   node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>] [--format-validate] [--strict | --allow-fail]
+  node bin/powereda.js safety-audit (--manifest <manifest.json> | --eprj3 <path> --spec <spec.json> | --fixture <safety_fixture.json>) [--safety-profile <safety.json>] [--gerber <board_Gerber.zip>] [--out <safety.json>] [--md <safety.md>] [--strict | --allow-fail]
   node bin/powereda.js export   (--manifest <manifest.json> | --eprj3 <path>) [--out-dir <dir>] [--prefix <name>] [--formats gerber,bom,pnp,step] [--bom-format csv|xlsx] [--pnp-format csv|xlsx] [--pnp-unit mm|mil] [--headless | --live-ui] [--no-format-validate] [--allow-fail]
   node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--allow-fail]
   node bin/powereda.js help
@@ -244,6 +246,73 @@ async function main() {
       }
       if (flags.strict && report.summary.warning > 0) {
         console.error(`GATE FAILED (audit --strict): ${report.summary.warning} WARNING findings (verdict=${report.summary.verdict})`);
+        process.exit(2);
+      }
+    }
+    return;
+  }
+  if (cmd === 'safety-audit') {
+    let reviewInput;
+    let title = 'PowerEDA 打板前独立安全审查报告（Pre-Fabrication Safety Review）';
+    const profileFromFlag = flags['safety-profile']
+      ? JSON.parse(fs.readFileSync(flags['safety-profile'], 'utf8'))
+      : null;
+
+    if (flags.fixture) {
+      const fx = JSON.parse(fs.readFileSync(flags.fixture, 'utf8'));
+      reviewInput = {
+        ...fx,
+        safetyProfile: { ...(fx.safetyProfile || {}), ...(profileFromFlag || {}) },
+        gerberPath: flags.gerber || fx.gerberPath || null,
+      };
+      title = `PowerEDA 打板前独立安全审查报告 — ${fx.name || path.basename(flags.fixture)}`;
+    } else if (flags.manifest) {
+      const m = JSON.parse(fs.readFileSync(flags.manifest, 'utf8'));
+      reviewInput = {
+        spec: m.calc.spec,
+        calc: m.calc,
+        parts: m.parts,
+        eprj3Path: m.eprj3Path,
+        gerberPath: flags.gerber || null,
+        safetyProfile: profileFromFlag || {},
+      };
+      title = `PowerEDA 打板前独立安全审查报告 — ${m.projectName}`;
+    } else if (flags.eprj3 && flags.spec) {
+      const spec = JSON.parse(fs.readFileSync(flags.spec, 'utf8'));
+      validatePowerSpec(spec);
+      reviewInput = {
+        spec,
+        eprj3Path: flags.eprj3,
+        gerberPath: flags.gerber || null,
+        safetyProfile: profileFromFlag || {},
+      };
+      title = `PowerEDA 打板前独立安全审查报告 — ${path.basename(flags.eprj3)}`;
+    } else {
+      throw new Error('safety-audit requires --manifest <file>, --fixture <file>, or --eprj3 <path> --spec <file>');
+    }
+
+    const report = runSafetyReview(reviewInput);
+    const md = renderSafetyMarkdown(report, title);
+    if (flags.out) {
+      fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+      fs.writeFileSync(flags.out, JSON.stringify(report, null, 2), 'utf8');
+    }
+    if (flags.md) {
+      fs.mkdirSync(path.dirname(path.resolve(flags.md)), { recursive: true });
+      fs.writeFileSync(flags.md, md, 'utf8');
+    }
+    if (!flags.quiet) process.stdout.write(md);
+    if (!flags.fixture && !flags['allow-fail']) {
+      if (report.summary.critical > 0 || report.summary.unknown > 0) {
+        console.error(
+          `SAFETY GATE BLOCKED: ${report.summary.critical} CRITICAL, ${report.summary.unknown} UNKNOWN (decision=${report.summary.releaseDecision})`
+        );
+        process.exit(2);
+      }
+      if (flags.strict && report.summary.warning > 0) {
+        console.error(
+          `SAFETY GATE HOLD (--strict): ${report.summary.warning} WARNING (decision=${report.summary.releaseDecision})`
+        );
         process.exit(2);
       }
     }

@@ -1,0 +1,97 @@
+{
+  "name": "Flawed 80V/30A Half-Bridge (Insulation + Protection + Overstress + Thermal Defects)",
+  "spec": {
+    "topology": "halfbridge",
+    "vbusMin": 48,
+    "vbusNom": 80,
+    "vbusMax": 84,
+    "iout": 30,
+    "fswKHz": 25,
+    "vccDrive": 12,
+    "layers": 4,
+    "copperOz": 1,
+    "taMaxC": 60
+  },
+  "safetyProfile": {
+    "insulationGrade": "basic",
+    "pollutionDegree": 2,
+    "materialGroup": "IIIa",
+    "altitudeM": 3000,
+    "impulseVoltageV": 1500,
+    "relyOnSolderMask": false,
+    "measuredAirClearanceMm": 0.35,
+    "measuredCreepageMm": 0.35,
+    "innerDielectricMm": 0.08,
+    "metalStructureClearanceMm": 0.30,
+    "isolationSlotWidthMm": 0.5,
+    "heatsinkRsaCPerW": 10.0,
+    "heatsinkRcsCPerW": 1.0,
+    "enclosureType": "sealed",
+    "airflow": "natural",
+    "pcbMaterial": "FR4-TG150",
+    "boardThicknessMm": 1.6,
+    "viaDrillMil": 8,
+    "viaPlatingUm": 12
+  },
+  "parts": [
+    {
+      "ref": "Q1",
+      "category": "mosfet_n",
+      "name": "IRF540N",
+      "supplierId": "C11548",
+      "ratings": { "vdsMaxV": 100, "idMaxA": 33, "rdsOnOhm": 0.044, "vgsMaxV": 20 }
+    },
+    {
+      "ref": "Q2",
+      "category": "mosfet_n",
+      "name": "IRF540N",
+      "supplierId": "C11548",
+      "ratings": { "vdsMaxV": 100, "idMaxA": 33, "rdsOnOhm": 0.044, "vgsMaxV": 20 }
+    },
+    {
+      "ref": "C1",
+      "category": "capacitor",
+      "name": "100V/330uF",
+      "supplierId": "C359209",
+      "ratings": { "capUF": 330, "voltageV": 100, "rippleA": 1.0, "type": "ELECTROLYTIC" }
+    },
+    {
+      "ref": "RS1",
+      "category": "shunt",
+      "name": "10mR/2W",
+      "supplierId": "C2985675",
+      "ratings": { "ohms": 0.01, "powerW": 2.0 }
+    },
+    {
+      "ref": "J1",
+      "category": "connector",
+      "name": "KF301-18A",
+      "supplierId": "C474881",
+      "ratings": { "iMaxA": 18, "vMaxV": 250 }
+    },
+    {
+      "ref": "J2",
+      "category": "connector",
+      "name": "KF301-18A",
+      "supplierId": "C474881",
+      "ratings": { "iMaxA": 18, "vMaxV": 250 }
+    }
+  ],
+  "diskPcb": {
+    "detectedLayerCount": 4,
+    "hasSolidBottomGndPour": false,
+    "innerGndPourCount": 0,
+    "bottomNonGndTracks": 12,
+    "danglingPouredCount": 2,
+    "danglingPouredIds": ["[\"POURED\",\"dead1\"]", "[\"POURED\",\"dead2\"]"],
+    "pourCount": 4,
+    "minHvClearanceRawMil": 13.8,
+    "minHvClearanceMil": 13.8,
+    "minHvClearanceDetail": "走线 VBUS↔Q1.3(SW)",
+    "minTrackToTrackClearanceMil": 13.8,
+    "minTrackToCompPadMil": 4.2,
+    "viaCountByNet": { "GND": 1, "PGND": 1, "VBUS": 1, "SW": 1, "Q2_S": 1 },
+    "trunkMinWidthByNet": { "VBUS": 30 },
+    "boardBounds": { "x0": 0, "y0": 0, "x1": 4000, "y1": 2500, "widthMil": 4000, "heightMil": 2500 }
+  }
+}

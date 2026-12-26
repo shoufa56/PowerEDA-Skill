@@ -147,10 +147,19 @@ node bin/powereda.js route --manifest out/case3/PowerEDA-Rect-Case3_manifest.jso
 node bin/powereda.js audit --manifest out/case3/PowerEDA-Rect-Case3_manifest.json --md out/case3/audit.md
 ```
 
-### 案例 4（附加对照）：刻意埋错的“隐患 Buck 板”专项审查
+### 案例 4（附加对照）：刻意埋错的“隐患 Buck 板”专项审查 & 案例 7（独立安全审查缺陷对照）
 ```bash
 node bin/powereda.js audit --fixture examples/case4-flawed-board-audit/flawed_buck.json
+node bin/powereda.js safety-audit --fixture examples/case7-safety-flawed-boards/flawed_hv_insulation_and_protection.json
+node bin/powereda.js safety-audit --fixture examples/case7-safety-flawed-boards/flawed_missing_params_unknown.json
 ```
+
+### 独立打板前安全审查（Pre-Fabrication Safety Review，5 态门禁 `PASS/WARNING/CRITICAL/UNKNOWN/N/A`）
+```bash
+# 对真实工程 + 绝缘/散热安全配置 + Gerber 压缩包执行独立安全审查（含 FMEA、25~85°C 多工况热矩阵、单/并联过孔载流与 9 步首板测试计划）
+node bin/powereda.js safety-audit --manifest out/case5/PowerEDA-Buck4L-Pro_manifest.json --safety-profile safety.json --gerber out/case5/manufacturing/PowerEDA-Buck4L-Pro_Gerber.zip --md out/case5/safety_report.md
+```
+> ⚠️ **工程定位声明**：`safety-audit` 为打板前工程辅助安全审查工具，不等同于第三方安规认证（IEC / UL / CCC）；`CRITICAL` 或 `UNKNOWN`（关键安全参数缺失）均禁止安全放行（退出码 `2`），未执行的仿真、温升实测与耐压试验绝不标记为 `PASS`。
 
 ### 案例 5（旗舰 4 层双路）：12V → 5V/2.5A + 3.3V 低噪后级 LDO + 主动防反接 P-MOSFET & 硬件 UVLO
 ```bash
@@ -191,14 +200,15 @@ PowerEDA-Skill/
 ├── INSTALL_FOR_AI.md                  # AI Agent 一句话自动配置、离线自检与嘉立创官方 CLI 连通验收协议
 ├── AGENTS.md                          # Codex / Claude Code 等多 Agent 自动读取的协作铁律与避坑指南
 ├── README.md                          # 30 秒上手、桌面端真图画廊、线宽线距规范与验收表
-├── bin/powereda.js                    # 统一 CLI (detect/calc/generate/route/audit/export/revise)
+├── bin/powereda.js                    # 统一 CLI (detect/lookup/calc/generate/route/audit/safety-audit/export/revise)
 ├── lib/
 │   ├── calc/                          # Buck / Boost / LDO / Rectifier / HalfBridge / E96 / DC-Bias / IPC-2152 引擎
 │   ├── eda/                           # lceda-pro CLI 稳健桥接客户端 (client.js) + 制造资料导出与核验器 (exporter.js)
-│   ├── parts/lcsc-selector.js         # 立创商城正规 C 编号与真实封装强校验选型器
+│   ├── parts/lcsc-selector.js         # 立创商城正规 C 编号、Datasheet 检索与真实封装强校验选型器
 │   ├── schematic/                     # 拓扑蓝图 + 正交母线/T型节点真连线引擎 + 网表完整性校验
 │   ├── pcb/                           # 原生 PCB_Drc 规范模块 + 激光齐平对称布局器 + 零锐角 135°/90° 自定义布线器（禁自动布线）
 │   ├── audit/                         # .epcb2 V3 日志+封装焊盘直读解析器 + 18+ 项电源专项审查器（含 FMT-01/02、PCB-02/03 + 发板前人工终检清单）
+│   ├── safety/                        # 独立打板前安全审查引擎（SAFE-01~14 绝缘与FMEA / 器件应力 / 多工况热矩阵 / 过孔载流 / EMI回流 / Gerber制造 / 首板测试计划）
 │   └── revise/reviser.js              # 增量改版 (ECO) 原位替换、跨封装引脚微桥接与前后量化对比引擎
 ├── scripts/
 │   ├── run-all-cases.js               # 一键可复现验证脚本（离线 / 实机双模式）
