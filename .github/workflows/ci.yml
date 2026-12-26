@@ -1,0 +1,29 @@
+name: PowerEDA-Skill Offline CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  offline-verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [ '18', '20', '22' ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run offline unit tests (zero third-party dependencies)
+        run: npm test
+
+      - name: Run offline verification suite (calc + audit + HV policy + safety + evidence schema)
+        run: node scripts/run-all-cases.js

@@ -11,7 +11,7 @@ const { lookupLcscParts } = require('../lib/parts/lcsc-selector');
 const { generatePowerSchematic } = require('../lib/schematic/builder');
 const { routePowerPcb } = require('../lib/pcb/pipeline');
 const { auditPowerDesign, renderAuditMarkdown, evaluateFormatGate } = require('../lib/audit/auditor');
-const { runSafetyReview, renderSafetyMarkdown } = require('../lib/safety');
+const { runSafetyReview, renderSafetyMarkdown, verifyReleaseSignOff } = require('../lib/safety');
 const { revisePowerProject, renderEcoMarkdown } = require('../lib/revise/reviser');
 
 function parseArgs(argv) {
@@ -39,8 +39,8 @@ Usage:
   node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless | --live-ui] [--allow-fail]
   node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--no-format-validate] [--allow-fail]
   node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>] [--format-validate] [--strict | --allow-fail]
-  node bin/powereda.js safety-audit (--manifest <manifest.json> | --eprj3 <path> --spec <spec.json> | --fixture <safety_fixture.json>) [--safety-profile <safety.json>] [--gerber <board_Gerber.zip>] [--out <safety.json>] [--md <safety.md>] [--strict | --allow-fail]
-  node bin/powereda.js export   (--manifest <manifest.json> | --eprj3 <path>) [--out-dir <dir>] [--prefix <name>] [--formats gerber,bom,pnp,step] [--bom-format csv|xlsx] [--pnp-format csv|xlsx] [--pnp-unit mm|mil] [--headless | --live-ui] [--no-format-validate] [--allow-fail]
+  node bin/powereda.js safety-audit (--manifest <manifest.json> | --eprj3 <path> --spec <spec.json> | --fixture <safety_fixture.json>) [--safety-profile <safety.json>] [--gerber <board_Gerber.zip>] [--project-version <ver>] [--out <safety.json>] [--md <safety.md>] [--strict | --allow-fail]
+  node bin/powereda.js export   (--manifest <manifest.json> | --eprj3 <path>) [--out-dir <dir>] [--prefix <name>] [--formats gerber,bom,pnp,step] [--bom-format csv|xlsx] [--pnp-format csv|xlsx] [--pnp-unit mm|mil] [--headless | --live-ui] [--no-format-validate] [--release --safety-report <safety.json> [--sign-off <signoff.json>] [--gerber <gerber.zip>] [--project-version <ver>] [--verify-only]] [--allow-fail]
   node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--allow-fail]
   node bin/powereda.js help
 `);
@@ -291,6 +291,9 @@ async function main() {
       throw new Error('safety-audit requires --manifest <file>, --fixture <file>, or --eprj3 <path> --spec <file>');
     }
 
+    if (flags['project-version']) {
+      reviewInput.projectVersion = String(flags['project-version']);
+    }
     const report = runSafetyReview(reviewInput);
     const md = renderSafetyMarkdown(report, title);
     if (flags.out) {
@@ -333,6 +336,44 @@ async function main() {
     if (!eprj3Path) {
       throw new Error('export requires --manifest <manifest.json> or --eprj3 <path>');
     }
+    const isReleaseMode = Boolean(flags.release);
+    let releaseVerification = null;
+    if (isReleaseMode) {
+      if (!flags['safety-report']) {
+        console.error('RELEASE GATE BLOCKED: 正式发布导出 (--release) 必须提供 --safety-report <safety.json>');
+        process.exit(2);
+      }
+      const safetyReport = JSON.parse(fs.readFileSync(flags['safety-report'], 'utf8'));
+      const signOff = flags['sign-off'] ? JSON.parse(fs.readFileSync(flags['sign-off'], 'utf8')) : null;
+      releaseVerification = verifyReleaseSignOff({
+        safetyReport,
+        eprj3Path,
+        gerberPath: flags.gerber || safetyReport.artifacts?.gerberPath || null,
+        signOff,
+        expectedProjectVersion: flags['project-version'] || safetyReport.artifacts?.projectVersion || null,
+      });
+      if (!releaseVerification.ok) {
+        console.log(JSON.stringify({
+          exportMode: 'FORMAL_RELEASE_BLOCKED',
+          eprj3Path,
+          releaseVerification,
+          gatePassed: false,
+          gateFailures: releaseVerification.failures,
+        }, null, 2));
+        console.error(`RELEASE GATE BLOCKED: ${releaseVerification.failures.join(' | ')}`);
+        process.exit(2);
+      }
+      if (flags['verify-only']) {
+        console.log(JSON.stringify({
+          exportMode: 'FORMAL_RELEASE_VERIFIED',
+          eprj3Path,
+          releaseVerification,
+          gatePassed: true,
+          gateFailures: [],
+        }, null, 2));
+        return;
+      }
+    }
     const outDir = flags['out-dir'] ? path.resolve(flags['out-dir']) : defaultOutDir;
     const report = await exportManufacturingFiles({
       eprj3Path,
@@ -354,6 +395,9 @@ async function main() {
       gateFailures.push(`${f.format}:${f.reason}`);
     }
     console.log(JSON.stringify({
+      exportMode: isReleaseMode ? 'FORMAL_RELEASE_SIGNED_OFF' : 'DEBUG_ONLY',
+      releaseWarning: isReleaseMode ? null : '普通调试导出，未经正式安全签核 (--release)，禁止直接用于批量/正式发板',
+      releaseVerification,
       projectName: report.projectName,
       eprj3Path: report.eprj3Path,
       outDir: report.outDir,

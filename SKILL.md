@@ -15,7 +15,7 @@ description: >-
 
 # PowerEDA-Skill：电源设计、裕量审查与增量改版 Agent Skill
 
-> `#嘉立创EDA AI生态热身赛` · 版本 `v0.7.0`  
+> `#嘉立创EDA AI生态热身赛` · 版本 `v0.8.0`  
 > **官方 EDA 接入协议来源**：基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，V4.1.70+，推荐 V4.1.120+；零第三方 `.eext` 插件与外部 MCP）。
 
 本 Skill 用于指导任意主流大模型 / Agent 宿主（Antigravity、Codex、Claude Code、Cursor、Trae、QoderWork 等）调用 `PowerEDA-Skill` 工具链与嘉立创 EDA 专业版官方 CLI，完成从自然语言电源需求到可打样 `.eprj3` 工程的设计、审查与改版闭环。
@@ -176,10 +176,13 @@ node bin/powereda.js safety-audit --manifest out/proj/<ProjectName>_manifest.jso
 node bin/powereda.js safety-audit --fixture examples/case7-safety-flawed-boards/flawed_hv_insulation_and_protection.json
 ```
 
-### 6. 一键导出制造文件（Gerber / BOM / SMT 坐标 / 3D STEP）与产物完整性校验
+### 6. 一键导出制造文件（调试导出 vs `--release` 正式安全签核导出）
 ```bash
-# 导出全套制造资料并自动校验 ZIP/CSV/STEP 产物完整性与官方 format validate（未过门禁自动返回退出码 2）
+# 普通工程调试导出（输出 exportMode: "DEBUG_ONLY"，自动校验 ZIP/CSV/STEP 产物完整性与官方 format validate）
 node bin/powereda.js export --manifest out/proj/<ProjectName>_manifest.json --out-dir out/proj/manufacturing
+
+# 正式生产发板签核导出（强校验工程版本、.epcb2 & Gerber SHA-256 防篡改、0 CRITICAL / 0 UNKNOWN 与全部 WARNING 签核；可加 --verify-only 离线预检）
+node bin/powereda.js export --manifest out/proj/<ProjectName>_manifest.json --release --safety-report out/proj/safety.json --sign-off out/proj/signoff.json --out-dir out/proj/release_mfg
 
 # 仅导出指定格式（如 Gerber + BOM + Pick & Place，静默 headless 可直接完成）
 node bin/powereda.js export --eprj3 <path/to/board.eprj3> --formats gerber,bom,pnp --out-dir out/mfg --headless
@@ -210,7 +213,7 @@ node bin/powereda.js revise \
 ### 9. 验证口径：离线门禁 vs 实机 EDA（不要混用）
 ```bash
 # 离线门禁（任意 Node.js ≥ 18 环境可跑，不调用 lceda-pro）
-npm test                       # 53 项单元测试（含半桥 HV 间距 20.5/22/23mil 边界、铺铜内部短路/多边形距离、宽走线同器件逃逸、交叉走线与格式负测）
+npm test                       # 66 项单元测试（含半桥 HV 间距边界、铺铜短路/多边形距离、格式负测与 v0.8.0 独立安全审查 7 大埋错验证及发布防篡改门禁）
 node scripts/run-all-cases.js  # 6 样例 calc 结构校验 + Case 4 隐患板 + HV 口径 + 半桥离线布线自检
 
 # 实机 EDA 全流程（需本机 lceda-pro；含 Case 5/6 的 export 制造导出与 --format-validate 门禁）

@@ -24,10 +24,12 @@
 
 ## 4. 每次改动的最小验收清单
 ```bash
-npm test                          # 全部离线单元测试通过
-node scripts/run-all-cases.js     # 离线计算 + 隐患板审查全通过
+npm test                          # 全部 66 项离线单元测试通过（含 v0.8.0 安全审查 7 大埋错验证与发布防篡改门禁）
+node scripts/run-all-cases.js     # 离线计算 + 隐患板审查 + HV 口径 + 离线布线全通过（不调用 lceda-pro）
 ```
-涉及原理图或 PCB 生成/布线/改版逻辑时，须实机跑通对应拓扑，确认：
-- 原理图：`wireErrors === []`、`overlapCount === 0`、`drcErrorCount === 0`、0 `$1N` 孤岛网；
-- PCB：`ratlinesTotal === 0`、`drcCount === 0`、`bodyClearanceVerification.collisionCount === 0`、`minComponentGapMil >= 35`；
-- 经 `scripts/desktop-capture.js` 实拍图肉眼复核无文字叠压与飞线。
+- **严禁混淆离线测试与嘉立创 EDA 实机验证**：`npm test` 与 `node scripts/run-all-cases.js` 为离线确定性验证（CI 自动运行）；涉及真实 `.eprj3` 生成/布线/制造导出时须实机运行 `node scripts/run-all-cases.js --live`；
+- **安全审查铁律**：宁可 `UNKNOWN` 阻断，绝不虚假 `PASS`；正式生产发板必须走 `export --release --safety-report <safety.json> --sign-off <signoff.json>`，绝不声称自动审查等同于 IEC / UL / CCC 安规认证；
+- 涉及原理图或 PCB 生成/布线/改版逻辑时，须实机跑通对应拓扑，确认：
+  - 原理图：`wireErrors === []`、`overlapCount === 0`、`drcErrorCount === 0`、0 `$1N` 孤岛网；
+  - PCB：`ratlinesTotal === 0`、`drcCount === 0`、`bodyClearanceVerification.collisionCount === 0`、`minComponentGapMil >= 35`；
+  - 经 `scripts/desktop-capture.js` 实拍图肉眼复核无文字叠压与飞线。
