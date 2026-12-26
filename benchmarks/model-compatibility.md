@@ -7,7 +7,7 @@
 
 ## 统一测试基准（同一版本 `v0.7.0` + 同一组测试样例）
 
-> 当前作品版本：`v0.7.0`（Git commit `a903dcf`，分支 `main`）  
+> 当前作品版本：`v0.7.0`（Git commit `9cf3653`，分支 `main`）  
 > 每条已完成记录必须包含：模型厂商 / 模型名称与版本 / Agent 宿主 / 测试日期 / 运行命令 / 样例结果 / 日志与产物摘要（见下方「记录字段」）。**未实测的模型不得填写为通过**。
 
 - **客户端版本**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js ≥ 18（零第三方依赖）
@@ -20,12 +20,12 @@
 - **统一通过判定标准**（`v0.7.0` 口径，相对 `v0.5.0` 的更新已加粗）：
   1. 全部自动化单元测试通过（`npm test`，覆盖计算、立创选型、自定义布线、`.esch2`/`.epcb2` 解析、ECO 规划、焊盘级间距与 18 项专项审查；**含半桥 HV 间距 20.5 / 22 / 23 mil 边界断言**）；
   2. **离线门禁**：`node scripts/run-all-cases.js` 全绿（6 个样例 calc 结构校验 + Case 4 隐患板 ≥ 6 `CRITICAL` + HV 口径一致性 + 半桥离线布线自检 `SW↔Q2.3 ≥ 23mil`）；
-  3. **案例 1（12V→5V/2A Buck + ECO 改版 3A）**：原理图 0 错 0 重叠 0 越界；TI EVM 6 区覆铜自定义布线 0 飞线 0 DRC 0 锐角 0 叠压；`audit --format-validate` 全 `PASS`（`FMT-01/02` 0 错误）；ECO 原位替换、改版后 0 `CRITICAL`；⚠️ **ECO 格式证据存在时间差/待同工程复验**（旧 PCB 报告 `formatOk=false、1 ERROR、1 REF_DANGLING`，较晚 audit `PASS`，不得据此宣称 ECO 格式全绿）；
+  3. **案例 1（12V→5V/2A Buck + ECO 改版 3A）**：原理图 0 错 0 重叠 0 越界；TI EVM 6 区覆铜自定义布线 0 飞线 0 DRC 0 锐角 0 叠压；`audit --format-validate` 全 `PASS`（`FMT-01/02` 0 错误）；ECO 原位替换、改版后 0 `CRITICAL` 且 `FMT-01/02` 实机复验全绿（`PowerEDA-C1-202612230828_ECO`，`0 ERROR / 0 REF_DANGLING`）；
   4. **案例 2（5V→12V/0.5A Boost）**：0 飞线 0 DRC 0 锐角 0 叠压，`SW↔FB ≥ 50mil`，0 `CRITICAL`（`PASS_WITH_WARNINGS` 可接受，须逐项列明）；
   5. **案例 3（AC 7.5V→DC 5V 桥式整流 + LDO）**：AC/DC 物理禁铜隔离，0 飞线 0 DRC 0 锐角 0 叠压，全 `PASS`；
   6. **案例 4（隐患 Buck 板对照）**：精准拦截全部预设硬伤（`≥ 6` 项 `CRITICAL`，实测 9 `CRITICAL` + 3 `WARNING`）；
   7. **案例 5（4 层双路 Buck Pro）**：`--strict` 全绿 `PASS`；**export 一次导出 Gerber / BOM / PnP / 3D STEP 且产物完整性核验通过**；
-  8. **案例 6（80V/30A 4 层 2oz 半桥 REV4）**：0 飞线 0 DRC 0 锐角 0 叠压、`FMT-01/02` 0 错误；**`PCB-02` 高压区间距目标 `≥ 23mil`（当前实机版仍为 `SW↔Q2.3=20.5mil WARNING`，修复代码已合入，待实机重跑刷新 .epcb2 后转绿）**；`THM-01` 为诚实 `WARNING`（依赖外置散热器前提）。
+  8. **案例 6（80V/30A 4 层 2oz 半桥 REV4）**：0 飞线 0 DRC 0 锐角 0 叠压、`FMT-01/02` 0 错误；**`PCB-02` 高压区间距 `≥ 23mil` 已实机转绿（`PowerEDA-C6-202612230828` 实测 `minHvClearanceMil = 26.9mil`，`PCB-02 PASS`、`FMT-02 PASS`、`0 DRC`，且 Gerber/BOM/PnP/STEP 4 格式导出全通过）**；`THM-01` 为诚实 `WARNING`（依赖外置散热器前提）。
 
 ### 产物与日志记录字段（每条实测记录须留存）
 
@@ -69,8 +69,8 @@
 
 | 项目 | 状态 | 依据 |
 |---|---|---|
-| 作品基线版本 | `v0.7.0`（`a903dcf`） | `package.json` / `README.md` / `SKILL.md` / `HANDOFF.md` 已对齐 |
-| 离线门禁（`npm test` + `run-all-cases.js`） | ✅ 已通过（本地） | `docs/verification/v0.7.0-evidence.json` |
-| 实机 EDA 工程（6 个案例，`out/` 内） | ✅ `v0.7.0` 基线已跑通 | 同上（摘要与 sha256） |
+| 作品基线版本 | `v0.7.0`（`9cf3653`） | `package.json` / `README.md` / `SKILL.md` / `HANDOFF.md` 已对齐 |
+| 离线门禁（`npm test` + `run-all-cases.js`） | ✅ 已通过（53/53 单测 + 13/13 离线检查） | `docs/verification/v0.7.0-evidence.json` |
+| 全量实机 EDA 验证（`run-all-cases.js --live`） | ✅ **34/34 步全绿通过**（含全部 6 案例 + ECO + Case 5/6 制造导出） | `docs/verification/v0.7.0-evidence.json` |
+| 半桥 `SW↔Q2.3` 23mil 高压间距修复 | ✅ 离线（`29.3mil`）与实机（`26.9mil`，0 DRC，`PCB-02 PASS`）双闭环通过 | `PowerEDA-C6-202612230828` |
 | 多模型厂商 `v0.7.0` 复测 | ⏳ 待验证 | 本文件，尚无 `v0.7.0` 实测记录 |
-| 半桥 `SW↔Q2.3` 间距修复 | 🔧 代码已合入，待实机重跑刷新 `.epcb2` | 离线自检 `29.3mil`；实机板仍 `20.5mil WARNING` |
