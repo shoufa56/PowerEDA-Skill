@@ -13,6 +13,7 @@ const { routePowerPcb } = require('../lib/pcb/pipeline');
 const { auditPowerDesign, renderAuditMarkdown, evaluateFormatGate } = require('../lib/audit/auditor');
 const { runSafetyReview, renderSafetyMarkdown, verifyReleaseSignOff } = require('../lib/safety');
 const { runPcbRoutingReview, renderRoutingReviewMarkdown } = require('../lib/pcb-routing-review');
+const { runCircuitSimulation, renderSimulationMarkdown } = require('../lib/sim');
 const { revisePowerProject, renderEcoMarkdown } = require('../lib/revise/reviser');
 
 function parseArgs(argv) {
@@ -42,6 +43,7 @@ Usage:
   node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>] [--format-validate] [--strict | --allow-fail]
   node bin/powereda.js safety-audit (--manifest <manifest.json> | --eprj3 <path> --spec <spec.json> | --fixture <safety_fixture.json>) [--safety-profile <safety.json>] [--gerber <board_Gerber.zip>] [--project-version <ver>] [--out <safety.json>] [--md <safety.md>] [--strict | --allow-fail]
   node bin/powereda.js routing-review (--eprj3 <path> | --epcb2 <path> | --manifest <manifest.json>) [--esch2 <path>] [--spec <spec.json>] [--topology buck|boost|halfbridge] [--gerber <board_Gerber.zip>] [--min-clearance-mil <n>] [--skip-mfg] [--out <review.json>] [--md <review.md>] [--quiet] [--allow-fail]
+  node bin/powereda.js simulate --spec <spec.json> [--out-dir <dir>] [--sweep] [--netlist-only] [--ngspice-bin <path>] [--out <sim.json>] [--md <sim.md>] [--quiet] [--allow-fail]
   node bin/powereda.js export   (--manifest <manifest.json> | --eprj3 <path>) [--out-dir <dir>] [--prefix <name>] [--formats gerber,bom,pnp,step] [--bom-format csv|xlsx] [--pnp-format csv|xlsx] [--pnp-unit mm|mil] [--headless | --live-ui] [--no-format-validate] [--release --safety-report <safety.json> [--sign-off <signoff.json>] [--gerber <gerber.zip>] [--project-version <ver>] [--verify-only]] [--allow-fail]
   node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--allow-fail]
   node bin/powereda.js help
@@ -512,6 +514,34 @@ async function main() {
       console.error(
         `ROUTING REVIEW GATE (${report.verdict}): score=${report.score.earnedPoints}/${report.score.evaluableMaxPoints} (coverage=${report.score.coveragePct}%)`
       );
+      process.exit(2);
+    }
+    return;
+  }
+  if (cmd === 'simulate') {
+    if (!flags.spec) throw new Error('simulate requires --spec <spec.json>');
+    const spec = JSON.parse(fs.readFileSync(flags.spec, 'utf8'));
+    validatePowerSpec(spec);
+    const report = runCircuitSimulation({
+      spec,
+      specPath: flags.spec,
+      outDir: flags['out-dir'] || undefined,
+      sweep: Boolean(flags.sweep),
+      netlistOnly: Boolean(flags['netlist-only']),
+      ngspiceBin: flags['ngspice-bin'] || null,
+    });
+    const md = renderSimulationMarkdown(report, `PowerEDA NGSpice 电路仿真报告 — ${spec.name || spec.topology}`);
+    if (flags.out) {
+      fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+      fs.writeFileSync(flags.out, JSON.stringify(report, null, 2), 'utf8');
+    }
+    if (flags.md) {
+      fs.mkdirSync(path.dirname(path.resolve(flags.md)), { recursive: true });
+      fs.writeFileSync(flags.md, md, 'utf8');
+    }
+    if (!flags.quiet) process.stdout.write(md);
+    if (!flags['allow-fail'] && (report.verdict === 'SIM_FAIL' || report.verdict === 'SIM_INCOMPLETE')) {
+      console.error(`SIMULATION GATE (${report.verdict}): engine=${report.engine?.version || 'NOT_INSTALLED'}`);
       process.exit(2);
     }
     return;
