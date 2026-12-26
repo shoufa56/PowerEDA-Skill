@@ -1,0 +1,352 @@
+{
+  "schemaVersion": "powereda-stage0-baseline/v1",
+  "toolVersion": "0.9.0",
+  "generatedAt": "2026-12-26T14:05:36.865Z",
+  "clientVersion": "JLCEDA Pro 4.1.128.eafc08c8 (HALF_OFFLINE)",
+  "simulationApiProbe": {
+    "probedOn": "PowerEDA-Buck-V14",
+    "schNetlistGetNetlistJlceda": {
+      "available": true,
+      "note": "Returns full JSON component/pin/net netlist"
+    },
+    "getSimulationNetlistFileNgspice": {
+      "available": true,
+      "returnedOnStandardPcbSchematic": "undefined (standard PCB schematic lacks simulation-mode symbols/SPICE models)"
+    },
+    "libSimulationModelSearch": {
+      "available": true,
+      "sampleHits": {
+        "TPS54302": 0,
+        "SS34": 0,
+        "1N4148": 2
+      }
+    },
+    "libSimulationModelGet": {
+      "available": false,
+      "error": "错误：本接口仅私有化部署版本有效！"
+    },
+    "schSimulationEngine": {
+      "hasRunSimulationMethod": false,
+      "role": "External simulator pull/push bridge only (pushData + addSimulationEnginePullEventListener)"
+    },
+    "localNgspiceInPath": false,
+    "recommendedStage3Architecture": "Generate NGSpice netlist from PowerEDA netlist + explicit versioned SPICE model library -> execute standalone ngspice batch -> parse waveforms & metrics"
+  },
+  "cases": [
+    {
+      "id": "case1-buck-v14",
+      "title": "Buck 12V->5V/2A (PowerEDA-Buck-V14)",
+      "eprj3Path": "D:/lceda-pro/LCEDA-Proprojects/PowerEDA-Buck-V14/PowerEDA-Buck-V14.eprj3",
+      "hashes": {
+        "epcb2Sha256": "a016241438c2599461478311941aff0d591c335e270d0692e8b0bab12ddaf9fa",
+        "esch2Sha256": [
+          {
+            "file": "P1.esch2",
+            "sha256": "12980ecf265dc028852882f561de585d75bfab14eb6af062e047bc6b91771851"
+          }
+        ],
+        "specSha256": "5dbc0bfae98ae490ce5a83b007069dbf8bdc0f9648b7457f37dc000b29bbd1cd",
+        "gerberZipSha256": "de68e312c9d54262711263305e05263629e0d6c5544791327aacf3b2a61c4917",
+        "bomCsvSha256": "567520e03bfbca3b0ea66db970aa668830c4cba26398c033212ec9ad1554bf84"
+      },
+      "routingReview": {
+        "verdict": "ANALYSIS_PASS",
+        "earnedPoints": 84,
+        "evaluableMaxPoints": 89,
+        "applicableMaxPoints": 89,
+        "coveragePct": 100,
+        "normalizedScore100": 94,
+        "topology": "buck",
+        "topologyVariant": "SYNC_INT_IC",
+        "verifiedSwitchNet": "SW",
+        "totalTrackLengthMil": 4846.92,
+        "totalVias": 38,
+        "viasByClass": {
+          "Signal Via": 0,
+          "Power Via": 0,
+          "Ground Stitching Via": 33,
+          "Thermal Via": 5,
+          "Unclassified Via": 0
+        },
+        "openNets": 0,
+        "interNetShorts": 0,
+        "clearanceViolations6Mil": 0,
+        "loops": [
+          {
+            "loopId": "BUCK_INPUT_HF_DECOUPLING",
+            "loopType": "DC_BUS_LOOP",
+            "isClosedLoop": true,
+            "pcbCopperLengthMil": 370.4,
+            "pathDerivedApproxLoopAreaMm2": 3.66
+          },
+          {
+            "loopId": "BUCK_FREEWHEEL_LOOP",
+            "loopType": "FREEWHEEL_LOOP",
+            "isClosedLoop": true,
+            "pcbCopperLengthMil": 1200,
+            "pathDerivedApproxLoopAreaMm2": 24.86
+          },
+          {
+            "loopId": "BUCK_INDUCTOR_OUTPUT_PATH",
+            "loopType": "INDUCTOR_OUTPUT_PATH",
+            "isClosedLoop": false,
+            "pcbCopperLengthMil": 428,
+            "pathDerivedApproxLoopAreaMm2": null
+          }
+        ],
+        "manufacturingStatus": "WARNING",
+        "gerberFileCount": 15,
+        "gerberOutlineMode": "EXACT",
+        "gerberDrillStatus": "WARNING",
+        "gerberAlignmentStatus": "PASS",
+        "gerberEdaDiffs": [],
+        "criticalChecks": [],
+        "unknownChecks": [],
+        "warningChecks": [
+          {
+            "id": "RT-DET-01",
+            "reason": "绕行预警网络: EN=1.676"
+          },
+          {
+            "id": "RT-LOOP-03",
+            "reason": "布局紧凑度与间距评估通过"
+          },
+          {
+            "id": "RT-MFG-03",
+            "reason": "PARTIAL_COORDINATE_OVERLAP(WARNING)"
+          },
+          {
+            "id": "RT-PRS-01",
+            "reason": "检出 1 处切面资源堵塞/过载"
+          }
+        ]
+      },
+      "powerAudit": {
+        "pass": 17,
+        "warning": 0,
+        "critical": 0
+      },
+      "reportMarkdown": "docs/baselines/buck-v14-routing-baseline.md"
+    },
+    {
+      "id": "case2-boost-v14",
+      "title": "Boost 5V->12V/0.5A (PowerEDA-Boost-V14)",
+      "eprj3Path": "D:/lceda-pro/LCEDA-Proprojects/PowerEDA-Boost-V14/PowerEDA-Boost-V14.eprj3",
+      "hashes": {
+        "epcb2Sha256": "31e94c047452c71f357105cb45b28a73d69e2bc319508b455c66c31e8717f5ce",
+        "esch2Sha256": [
+          {
+            "file": "P1.esch2",
+            "sha256": "2ef6eab3e84503613f301655366e1dd5f489bc81f0e6fac336b43d42f73a1ab2"
+          }
+        ],
+        "specSha256": "e8b1524dd10b7e7773c1d6cb903cf598ca4fe8a246c2f083e0536154e6df2562",
+        "gerberZipSha256": "74611bd115e11cdfd415e4adee1863c19a12ffacc6c42c1739205328f929a297",
+        "bomCsvSha256": "19292071b97cc5f44a0c56c3d21b248b5e11efaefc3065fdd5bbcc08960804dd"
+      },
+      "routingReview": {
+        "verdict": "ANALYSIS_PASS",
+        "earnedPoints": 87,
+        "evaluableMaxPoints": 89,
+        "applicableMaxPoints": 89,
+        "coveragePct": 100,
+        "normalizedScore100": 98,
+        "topology": "boost",
+        "topologyVariant": "ASYNC_INT_IC_BOOST",
+        "verifiedSwitchNet": "SW",
+        "totalTrackLengthMil": 4629.99,
+        "totalVias": 36,
+        "viasByClass": {
+          "Signal Via": 0,
+          "Power Via": 0,
+          "Ground Stitching Via": 32,
+          "Thermal Via": 4,
+          "Unclassified Via": 0
+        },
+        "openNets": 0,
+        "interNetShorts": 0,
+        "clearanceViolations6Mil": 0,
+        "loops": [
+          {
+            "loopId": "BOOST_OUTPUT_HF_COMMUTATION",
+            "loopType": "BOOST_OUTPUT_COMMUTATION_LOOP",
+            "isClosedLoop": true,
+            "pcbCopperLengthMil": 833.36,
+            "pathDerivedApproxLoopAreaMm2": 38.58
+          },
+          {
+            "loopId": "BOOST_SW_ON_CHARGE",
+            "loopType": "LOW_SIDE_COMMUTATION_LOOP",
+            "isClosedLoop": true,
+            "pcbCopperLengthMil": 835.38,
+            "pathDerivedApproxLoopAreaMm2": 28.87
+          },
+          {
+            "loopId": "BOOST_SW_OFF_RELEASE",
+            "loopType": "FREEWHEEL_LOOP",
+            "isClosedLoop": false,
+            "pcbCopperLengthMil": 438.8,
+            "pathDerivedApproxLoopAreaMm2": null
+          }
+        ],
+        "manufacturingStatus": "WARNING",
+        "gerberFileCount": 15,
+        "gerberOutlineMode": "EXACT",
+        "gerberDrillStatus": "WARNING",
+        "gerberAlignmentStatus": "PASS",
+        "gerberEdaDiffs": [],
+        "criticalChecks": [],
+        "unknownChecks": [],
+        "warningChecks": [
+          {
+            "id": "RT-DET-01",
+            "reason": "绕行预警网络: VIN=1.413"
+          },
+          {
+            "id": "RT-MFG-03",
+            "reason": "PARTIAL_COORDINATE_OVERLAP(WARNING)"
+          }
+        ]
+      },
+      "powerAudit": {
+        "pass": 15,
+        "warning": 2,
+        "critical": 0
+      },
+      "reportMarkdown": "docs/baselines/boost-v14-routing-baseline.md"
+    },
+    {
+      "id": "case6-halfbridge-rev4b",
+      "title": "Half-Bridge 80V/30A 4L 2oz (PowerEDA-HalfBridge-80V30A-REV4B)",
+      "eprj3Path": "D:/lceda-pro/LCEDA-Proprojects/PowerEDA-HalfBridge-80V30A-REV4B/PowerEDA-HalfBridge-80V30A-REV4B.eprj3",
+      "hashes": {
+        "epcb2Sha256": "5a9fbbc96f054c558e04df746694b0ec29a328df0b9fef2f9552d044911cfa24",
+        "esch2Sha256": [
+          {
+            "file": "P1.esch2",
+            "sha256": "a11415535bd6cd3afc612e222bf51e0ec790445ae3eab714f234c8eb0f93f37e"
+          }
+        ],
+        "specSha256": "2578f8c50147f06ae2286f4bb3495ac379f321b5a06dfd610807f2dcfb937f7b",
+        "gerberZipSha256": "6abf3434c66bb461b610b3cde12892192e2d6da158cd63368a7d4bdbe725d4fa",
+        "bomCsvSha256": "977aea4c49146d35bb8dd6ef3552720cc43a418263e212e2ab01e70f0c611fc3"
+      },
+      "routingReview": {
+        "verdict": "ANALYSIS_PASS",
+        "earnedPoints": 78,
+        "evaluableMaxPoints": 100,
+        "applicableMaxPoints": 100,
+        "coveragePct": 100,
+        "normalizedScore100": 78,
+        "topology": "halfbridge",
+        "topologyVariant": "HALF_BRIDGE_EXT_MOSFET",
+        "verifiedSwitchNet": "SW",
+        "totalTrackLengthMil": 24710.35,
+        "totalVias": 89,
+        "viasByClass": {
+          "Signal Via": 4,
+          "Power Via": 19,
+          "Ground Stitching Via": 53,
+          "Thermal Via": 13,
+          "Unclassified Via": 0
+        },
+        "openNets": 0,
+        "interNetShorts": 0,
+        "clearanceViolations6Mil": 0,
+        "loops": [
+          {
+            "loopId": "HB_DC_BUS_COMMUTATION_LOOP",
+            "loopType": "DC_BUS_LOOP",
+            "isClosedLoop": true,
+            "pcbCopperLengthMil": 3443.14,
+            "pathDerivedApproxLoopAreaMm2": 144.74
+          },
+          {
+            "loopId": "HB_HS_Q1_ON_ILOAD_POS",
+            "loopType": "HIGH_SIDE_COMMUTATION_LOOP",
+            "isClosedLoop": false,
+            "pcbCopperLengthMil": 2506.01,
+            "pathDerivedApproxLoopAreaMm2": null
+          },
+          {
+            "loopId": "HB_LS_Q2_ON_ILOAD_NEG",
+            "loopType": "LOW_SIDE_COMMUTATION_LOOP",
+            "isClosedLoop": false,
+            "pcbCopperLengthMil": 3988.25,
+            "pathDerivedApproxLoopAreaMm2": null
+          },
+          {
+            "loopId": "HB_DEADTIME_FW_POS",
+            "loopType": "FREEWHEEL_LOOP",
+            "isClosedLoop": false,
+            "pcbCopperLengthMil": 1640.12,
+            "pathDerivedApproxLoopAreaMm2": null
+          },
+          {
+            "loopId": "HB_DEADTIME_FW_NEG",
+            "loopType": "FREEWHEEL_LOOP",
+            "isClosedLoop": false,
+            "pcbCopperLengthMil": 2506.01,
+            "pathDerivedApproxLoopAreaMm2": null
+          }
+        ],
+        "manufacturingStatus": "WARNING",
+        "gerberFileCount": 17,
+        "gerberOutlineMode": "EXACT",
+        "gerberDrillStatus": "WARNING",
+        "gerberAlignmentStatus": "PASS",
+        "gerberEdaDiffs": [],
+        "criticalChecks": [],
+        "unknownChecks": [],
+        "warningChecks": [
+          {
+            "id": "RT-DET-01",
+            "reason": "绕行预警网络: HO_DRV=1.503"
+          },
+          {
+            "id": "RT-GATE-01",
+            "reason": "低边驱动参考回流 (U1.4 -> Q2.S) 经由大电流采样电阻 (RS1)，存在共源电感与采样压降耦合风险；高边栅极充电路径 (1942.41 mil) 超出经验预警值 450 mil；低边栅极充电路径 (1165.76 mil) 超出经验预警值 450 mil；上下桥臂分项对称性超预警 (drvToRgLengthMil: HS=1353.85 vs LS=597.91, 偏差=55.8% > 30%)"
+          },
+          {
+            "id": "RT-GND-02",
+            "reason": "检出 3 块无焊盘/无过孔孤立死铜"
+          },
+          {
+            "id": "RT-GND-03",
+            "reason": "22 处跨层过孔缺少邻近地回流过孔"
+          },
+          {
+            "id": "RT-MFG-03",
+            "reason": "PARTIAL_COORDINATE_OVERLAP(WARNING)"
+          },
+          {
+            "id": "RT-OCC-01",
+            "reason": "检出 2 个高几何占用率网格"
+          },
+          {
+            "id": "RT-PRS-01",
+            "reason": "检出 10 处切面资源堵塞/过载"
+          },
+          {
+            "id": "RT-SENSE-01",
+            "reason": "采样网络经 R14 单端取自功率网络 Q2_S（距最近采样电阻焊盘 659 mil），未采用差分 Kelvin 四线引出，大电流铜箔压降会引入采样误差"
+          },
+          {
+            "id": "RT-SW-01",
+            "reason": "开关节点 SW 单层最大净铜面积 (465.4099 mm²) 超出经验预警值 180 mm²，可能增大 dv/dt 辐射与对地寄生电容；开关节点 SW 存在 2 块铺铜 (POURED)，请核实是否为散热必需而非冗余大面积铜皮"
+          },
+          {
+            "id": "RT-VIA-02",
+            "reason": "检出 3 处 potentially_unnecessary_via_transition"
+          }
+        ]
+      },
+      "powerAudit": {
+        "pass": 13,
+        "warning": 1,
+        "critical": 1
+      },
+      "reportMarkdown": "docs/baselines/halfbridge-rev4b-routing-baseline.md"
+    }
+  ]
+}

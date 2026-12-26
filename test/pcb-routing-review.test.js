@@ -1769,3 +1769,47 @@ test('T16: End-to-end runPcbRoutingReview (PASS with Gerber vs INCOMPLETE withou
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('T37: Integrated Boost IC (MT3608-style ASYNC_INT_IC_BOOST) identifies BOOST_OUTPUT_COMMUTATION_LOOP & real Boost-V14 smoke', () => {
+  const pads = [
+    { id: 'C1.1', ref: 'C1', num: '1', net: 'VIN',  layer: 1, x: 0,   y: 100, w: 20, h: 20 },
+    { id: 'C1.2', ref: 'C1', num: '2', net: 'GND',  layer: 1, x: 0,   y: 0,   w: 20, h: 20 },
+    { id: 'L1.1', ref: 'L1', num: '1', net: 'VIN',  layer: 1, x: 60,  y: 100, w: 20, h: 20 },
+    { id: 'L1.2', ref: 'L1', num: '2', net: 'SW',   layer: 1, x: 140, y: 100, w: 20, h: 20 },
+    { id: 'U1.1', ref: 'U1', num: '1', net: 'SW',   layer: 1, x: 180, y: 100, w: 16, h: 16 },
+    { id: 'U1.2', ref: 'U1', num: '2', net: 'GND',  layer: 1, x: 180, y: 0,   w: 16, h: 16 },
+    { id: 'U1.5', ref: 'U1', num: '5', net: 'VIN',  layer: 1, x: 140, y: 50,  w: 16, h: 16 },
+    { id: 'D1.2', ref: 'D1', num: '2', net: 'SW',   layer: 1, x: 220, y: 100, w: 20, h: 20 },
+    { id: 'D1.1', ref: 'D1', num: '1', net: 'VOUT', layer: 1, x: 280, y: 100, w: 20, h: 20 },
+    { id: 'C3.1', ref: 'C3', num: '1', net: 'VOUT', layer: 1, x: 320, y: 100, w: 20, h: 20 },
+    { id: 'C3.2', ref: 'C3', num: '2', net: 'GND',  layer: 1, x: 320, y: 0,   w: 20, h: 20 },
+  ];
+  const lines = [
+    { id: 'lvin',  net: 'VIN',  layer: 1, x1: 0,   y1: 100, x2: 60,  y2: 100, width: 20 },
+    { id: 'lsw',   net: 'SW',   layer: 1, x1: 140, y1: 100, x2: 220, y2: 100, width: 20 },
+    { id: 'lvout', net: 'VOUT', layer: 1, x1: 280, y1: 100, x2: 320, y2: 100, width: 20 },
+    { id: 'lgnd',  net: 'GND',  layer: 1, x1: 0,   y1: 0,   x2: 320, y2: 0,   width: 20 },
+  ];
+  const pinDefs = { U1: { SW: '1', GND: '2', IN: '5' }, D1: { K: '1', A: '2' } };
+  const model = buildPcbGeometryModel({ pads, lines, padNetRecordCount: pads.length });
+  const res = analyzePowerLoopsAndGateDrive(model, { topology: 'boost', pinDefinitions: pinDefs });
+
+  assert.equal(res.status, 'PASS');
+  assert.equal(res.topologyVariant, 'ASYNC_INT_IC_BOOST');
+  assert.equal(res.verifiedSwitchNet, 'SW');
+  const outLoop = res.loops.find((l) => l.loopType === 'BOOST_OUTPUT_COMMUTATION_LOOP');
+  assert.ok(outLoop && outLoop.isClosedLoop === true && outLoop.pathDerivedApproxLoopAreaMm2 > 0);
+  assert.equal(outLoop.pathEvidence, 'MODEL_ASSUMPTION');
+
+  const boostEprj = 'D:/lceda-pro/LCEDA-Proprojects/PowerEDA-Boost-V14/PowerEDA-Boost-V14.eprj3';
+  if (fs.existsSync(boostEprj)) {
+    const live = runPcbRoutingReview({
+      eprj3Path: boostEprj,
+      specPath: path.resolve(__dirname, '../examples/case2-boost-5v-12v-0.5a/spec.json'),
+      designRules: { minClearanceMil: 6 },
+    });
+    assert.equal(live.sections.powerLoops.topologyVariant, 'ASYNC_INT_IC_BOOST');
+    assert.equal(live.sections.powerLoops.verifiedSwitchNet, 'SW');
+    assert.ok(live.sections.powerLoops.loops.some((l) => l.loopType === 'BOOST_OUTPUT_COMMUTATION_LOOP' && l.isClosedLoop));
+  }
+});
