@@ -38,7 +38,7 @@ Usage:
   node bin/powereda.js lookup   --query <part-or-C-id> [--limit <n>]
   node bin/powereda.js calc     --spec <spec.json> [--out <calc.json>] [--md <calc.md>]
   node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless | --live-ui] [--allow-fail]
-  node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--no-format-validate] [--allow-fail]
+  node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--optimize] [--headless | --live-ui] [--preview-3d] [--no-format-validate] [--allow-fail]
   node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>] [--format-validate] [--strict | --allow-fail]
   node bin/powereda.js safety-audit (--manifest <manifest.json> | --eprj3 <path> --spec <spec.json> | --fixture <safety_fixture.json>) [--safety-profile <safety.json>] [--gerber <board_Gerber.zip>] [--project-version <ver>] [--out <safety.json>] [--md <safety.md>] [--strict | --allow-fail]
   node bin/powereda.js routing-review (--eprj3 <path> | --epcb2 <path> | --manifest <manifest.json>) [--esch2 <path>] [--spec <spec.json>] [--topology buck|boost|halfbridge] [--gerber <board_Gerber.zip>] [--min-clearance-mil <n>] [--skip-mfg] [--out <review.json>] [--md <review.md>] [--quiet] [--allow-fail]
@@ -143,6 +143,7 @@ async function main() {
       open3d: Boolean(flags['preview-3d']),
       // route validates format by default; --no-format-validate explicitly opts out, --format-validate is accepted as an explicit request
       validateFormat: !flags['no-format-validate'],
+      optimize: Boolean(flags.optimize),
     });
     const gateFailures = [];
     const failedConns = report.routingMetrics?.failedConnections || [];
