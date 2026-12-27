@@ -549,11 +549,11 @@ test('P1 Defect #7: Safety report generated, then PCB modified -> formal `export
   try {
     const binPath = path.join(__dirname, '..', 'bin', 'powereda.js');
     const projDir = path.join(tmpDir, 'DemoBoard');
-    fs.mkdirSync(path.join(projDir, 'PCB'), { recursive: true });
-    fs.mkdirSync(path.join(projDir, 'SHEET'), { recursive: true });
+    fs.mkdirSync(path.join(projDir, 'pcb'), { recursive: true });
+    fs.mkdirSync(path.join(projDir, 'sch'), { recursive: true });
     const eprjPath = path.join(projDir, 'DemoBoard.eprj3');
-    const pcbPath = path.join(projDir, 'PCB', 'board.epcb2');
-    const schPath = path.join(projDir, 'SHEET', 'main.esch2');
+    const pcbPath = path.join(projDir, 'pcb', 'board.epcb2');
+    const schPath = path.join(projDir, 'sch', 'main.esch2');
     fs.writeFileSync(eprjPath, JSON.stringify({ name: 'DemoBoard' }));
     fs.writeFileSync(pcbPath, '["DOCTYPE","PCB","1.0"]\n["LINE","e1",0,"VOUT",1,40,100,100,500,100]\n');
     fs.writeFileSync(schPath, '["DOCTYPE","SCH","1.0"]\n');
