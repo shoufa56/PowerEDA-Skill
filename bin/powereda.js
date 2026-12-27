@@ -43,7 +43,7 @@ Usage:
   node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>] [--format-validate] [--strict | --allow-fail]
   node bin/powereda.js safety-audit (--manifest <manifest.json> | --eprj3 <path> --spec <spec.json> | --fixture <safety_fixture.json>) [--safety-profile <safety.json>] [--gerber <board_Gerber.zip>] [--project-version <ver>] [--out <safety.json>] [--md <safety.md>] [--strict | --allow-fail]
   node bin/powereda.js routing-review (--eprj3 <path> | --epcb2 <path> | --manifest <manifest.json>) [--esch2 <path>] [--spec <spec.json>] [--topology buck|boost|halfbridge] [--gerber <board_Gerber.zip>] [--min-clearance-mil <n>] [--skip-mfg] [--out <review.json>] [--md <review.md>] [--quiet] [--allow-fail]
-  node bin/powereda.js simulate --spec <spec.json> [--out-dir <dir>] [--sweep] [--netlist-only] [--ngspice-bin <path>] [--out <sim.json>] [--md <sim.md>] [--quiet] [--allow-fail]
+  node bin/powereda.js simulate (--spec <spec.json> | --manifest <manifest.json>) [--engine wasm|native] [--ngspice-bin <path>] [--sweep] [--netlist-only] [--compare-csv <lceda.csv>] [--out-dir <dir>] [--out <sim.json>] [--md <sim.md>] [--quiet] [--allow-fail]
   node bin/powereda.js export   (--manifest <manifest.json> | --eprj3 <path>) [--out-dir <dir>] [--prefix <name>] [--formats gerber,bom,pnp,step] [--bom-format csv|xlsx] [--pnp-format csv|xlsx] [--pnp-unit mm|mil] [--headless | --live-ui] [--no-format-validate] [--release --safety-report <safety.json> [--sign-off <signoff.json>] [--gerber <gerber.zip>] [--project-version <ver>] [--verify-only]] [--allow-fail]
   node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--allow-fail]
   node bin/powereda.js help
@@ -519,26 +519,33 @@ async function main() {
     return;
   }
   if (cmd === 'simulate') {
-    if (!flags.spec) throw new Error('simulate requires --spec <spec.json>');
-    const spec = JSON.parse(fs.readFileSync(flags.spec, 'utf8'));
-    validatePowerSpec(spec);
+    if (Boolean(flags.spec) === Boolean(flags.manifest)) throw new Error('simulate requires exactly one of --spec or --manifest');
+    for (const key of ['spec', 'manifest', 'engine', 'ngspice-bin', 'out-dir', 'out', 'md', 'compare-csv']) {
+      if (flags[key] === true) throw new Error(`--${key} requires a value`);
+    }
+    const input = JSON.parse(fs.readFileSync(flags.spec || flags.manifest, 'utf8'));
+    const spec = flags.spec ? input : null;
+    const manifest = flags.manifest ? input : null;
+    const topology = String(spec?.topology || manifest?.calc?.topology || '').toLowerCase();
+    const outDir = path.resolve(flags['out-dir'] || path.join('out/sim', `${topology}_sim`));
+    const name = spec?.name || manifest?.projectName || topology;
     const report = runCircuitSimulation({
       spec,
-      specPath: flags.spec,
-      outDir: flags['out-dir'] || undefined,
+      manifest,
+      outDir,
+      engine: flags.engine,
+      compareCsv: flags['compare-csv'],
       sweep: Boolean(flags.sweep),
       netlistOnly: Boolean(flags['netlist-only']),
       ngspiceBin: flags['ngspice-bin'] || null,
     });
-    const md = renderSimulationMarkdown(report, `PowerEDA NGSpice 电路仿真报告 — ${spec.name || spec.topology}`);
-    if (flags.out) {
-      fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
-      fs.writeFileSync(flags.out, JSON.stringify(report, null, 2), 'utf8');
-    }
-    if (flags.md) {
-      fs.mkdirSync(path.dirname(path.resolve(flags.md)), { recursive: true });
-      fs.writeFileSync(flags.md, md, 'utf8');
-    }
+    const jsonPath = path.resolve(flags.out || path.join(outDir, 'simulation.json'));
+    const mdPath = path.resolve(flags.md || path.join(outDir, 'simulation.md'));
+    const md = renderSimulationMarkdown(report, `PowerEDA NGspice 电路仿真报告 — ${name}`, path.dirname(mdPath));
+    fs.mkdirSync(path.dirname(jsonPath), { recursive: true });
+    fs.mkdirSync(path.dirname(mdPath), { recursive: true });
+    fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2) + '\n');
+    fs.writeFileSync(mdPath, md);
     if (!flags.quiet) process.stdout.write(md);
     if (!flags['allow-fail'] && (report.verdict === 'SIM_FAIL' || report.verdict === 'SIM_INCOMPLETE')) {
       console.error(`SIMULATION GATE (${report.verdict}): engine=${report.engine?.version || 'NOT_INSTALLED'}`);

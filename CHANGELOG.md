@@ -2,6 +2,11 @@
 
 All notable changes to **PowerEDA-Skill** are documented in this file.
 
+## [Unreleased]
+
+- `simulate` 默认离线运行嘉立创 NGspice 扩展同版本的 WASM 引擎，保留原生 NGspice 入口。新增交互波形页、CSV 对比、嘉立创可导入的纯网表和多工况报告。
+- 修正 Buck、Boost 的电感、DCR、有效电容、ESR 及 PWM 脉宽。支持按工程清单复核改版和半桥器件参数。自适应步长波形按时间积分，求解异常和数据缺失不予放行。
+
 ## [0.9.0] - 2026-12-26
 
 ### Added — Stage 2 Read-Only PCB Routing Review & Quality Analysis (`lib/pcb-routing-review/`)

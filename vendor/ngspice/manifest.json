@@ -1,0 +1,10 @@
+{
+  "source": "https://github.com/easyeda/eext-simulation-with-ngspice",
+  "commit": "98802fafdd257a37061a84c67bb4fb80cb71c2ee",
+  "directory": "iframe/wasm",
+  "version": "NGspice 46 WASM",
+  "sha256": {
+    "ngspice.js": "4f9ac996ff54fb7089de9ef0e9874dee33b29208e522ae7b499c89ffe71434a7",
+    "ngspice.wasm": "819ee1abb0b33763380b44f74ae0cfd7e0bd0d256b7390b43f83bbfa85d3aea5"
+  }
+}

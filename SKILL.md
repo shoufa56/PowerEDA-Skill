@@ -4,13 +4,13 @@ description: >-
   面向电源硬件工程师的嘉立创 EDA 专业版（官方命令行客户端 lceda-pro / easyeda-pro CLI）
   AI 辅助设计、专项裕量审查与增量改版（ECO）Skill。支持 Buck、四层双路 Buck Pro、Boost、LDO、
   单相桥式整流滤波及 80V/30A 工业四层 2oz 半桥驱动等拓扑的自然语言需求对齐、工程参数计算、
-  立创商城正规封装器件选型（拒绝 C99 伪编号，超表自动实时检索立创库）、工业参考设计级 .eprj3 原理图生成、
+  Buck / Boost / 半桥离线 NGspice 仿真与波形分析、立创商城正规封装器件选型（拒绝 C99 伪编号，超表自动实时检索立创库）、工业参考设计级 .eprj3 原理图生成、
   电源约束自定义 PCB 布局布线（禁用 EDA 自动布线，强制 0 锐角/0 非45°歪线、正交出焊盘与 90° T 接、
   TI EVM 级多区覆铜岛、圆角板框、远端凯尔文反馈取样、过压保护、散热与屏蔽过孔阵、真实 BBox 零叠压手焊间隙、
   原生 device2device DRC 与 --live-ui 桌面端实时可视化）、支持任意第三方 .eprj3 的 18+ 项专项审查
   （含 PCB-03 零锐角检测与按拓扑动态生成的发板前人工复核清单）及需求变更（改电流/改电压）增量改版闭环。
   Trigger on: "电源设计", "Buck", "Boost", "LDO", "整流", "半桥", "EG2106",
-  "电源审查", "电源改版", "PowerEDA", "降额检查", "电源PCB", "开关电源".
+  "电源审查", "电源改版", "PowerEDA", "电源仿真", "NGspice", "降额检查", "电源PCB", "开关电源".
 ---
 
 # PowerEDA-Skill：电源设计、裕量审查与增量改版 Agent Skill
@@ -140,6 +140,19 @@ node bin/powereda.js calc --spec <spec.json> --out out/calc.json --md out/calc.m
 ```
 检查输出中的电感峰值/饱和电流、电容耐压与 DC-Bias、E96 反馈分压、过压 TVS、热结温与 IPC-2152 线宽约束；若存在 `CRITICAL` 风险（例如高压差 LDO 烧板），先向用户预警或建议改用 Buck 拓扑。
 
+### 2.1 电路仿真与改版复核
+
+用户只要求仿真时，直接用 Node.js 和仓库里的 NGspice 46 WASM，无需启动 EDA、检索器件或另装软件。支持 Buck、Boost、半桥。按当前输入选一条命令。
+
+```bash
+# 设计前估算
+node bin/powereda.js simulate --spec <spec.json> --out-dir out/sim/estimate
+# 选型或改版后复核
+node bin/powereda.js simulate --manifest <manifest.json> --sweep --out-dir out/sim/review
+```
+
+已有工程时优先用最新的 PowerEDA 清单。改版前后用不同目录，核对 `operatingPoint` 的电感、电阻、电容及来源。给用户提供 `simulation.md` 和 `*.html` 波形路径，分别报告执行状态和电气结论。未完成求解时保留 `SIM_INCOMPLETE`。开环模型不能替代闭环验证或实板验收。嘉立创扩展复核和 CSV 导入见 [仿真说明](./docs/simulation.md)。
+
 ### 3. 立创真实封装选型 + 规范 `.eprj3` 原理图生成
 ```bash
 node bin/powereda.js generate --spec <spec.json> --name <ProjectName> --out-dir out/proj --headless
@@ -216,7 +229,7 @@ node bin/powereda.js revise \
 ### 9. 验证口径：离线门禁 vs 实机 EDA（不要混用）
 ```bash
 # 离线门禁（任意 Node.js ≥ 18 环境可跑，不调用 lceda-pro）
-npm test                       # 102 项单元测试（含原有 66 项 + v0.9.0 阶段二 36 项只读 PCB 布线质量与拓扑分析测试）
+npm test                       # 离线回归测试，含真实 NGspice WASM 求解
 node scripts/run-all-cases.js  # 6 样例 calc 结构校验 + Case 4 隐患板 + HV 口径 + 半桥离线布线自检
 
 # 实机 EDA 全流程（需本机 lceda-pro；含 Case 5/6 的 export 制造导出与 --format-validate 门禁）

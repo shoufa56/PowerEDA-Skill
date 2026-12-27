@@ -1,0 +1,6 @@
+# Preserve the upstream bytes on Windows (the solver checks SHA-256 before loading).
+vendor/ngspice/* -text linguist-vendored
+vendor/ngspice/ngspice.js -diff
+vendor/ngspice/ngspice.wasm binary
+# Retain the upstream license text verbatim, including its line-end spaces.
+vendor/ngspice/NGSPICE-COPYING.txt whitespace=-blank-at-eol

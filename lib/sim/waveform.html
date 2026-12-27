@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PowerEDA · 瞬态波形</title>
+<style>
+*{box-sizing:border-box}body{margin:0;border-top:4px solid #107a74;background:#f2f5f6;color:#192f41;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1150px;margin:auto;padding:28px 4vw}header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
+small,footer,nav{font-size:13px;color:#476075}b{font-weight:600}h1{font-size:26px;letter-spacing:-.5px;margin:6px 0}#tag{color:#13736a;font:600 13px Consolas,monospace;letter-spacing:1px}
+#status{font-weight:600;color:#12655a;padding:6px 12px;background:#dcf3ed;border-radius:4px}#status.warn{background:#ffebca;color:#85480d}#status.fail{background:#ffe2dc;color:#9b3024}
+#summary{white-space:pre-wrap;margin:8px 0 20px}nav{padding:12px 0;border-top:1px solid #ccd8df}select,button{background:white;color:inherit;padding:6px 10px;border:1px solid #b4c6cd;border-radius:5px;cursor:pointer}
+input{accent-color:#147f76;vertical-align:middle}button:disabled,input:disabled{opacity:.45;cursor:default}
+article{margin-bottom:12px;border:1px solid #d6e1e5;border-radius:8px;background:white;padding:14px 18px 8px}
+canvas{width:100%;height:150px;display:block;cursor:crosshair;touch-action:pan-y}output,#cursor{font:14px Consolas,monospace;font-variant-numeric:tabular-nums}
+output{font-weight:bold}footer{padding:10px 0}a{color:#0b6465}
+</style>
+<main>
+<header><div><div id="tag">PowerEDA / TRANSIENT</div><h1 id="title"></h1><small id="params"></small></div><div id="status"></div></header>
+<div id="summary"></div>
+<nav><label>时间范围 <select id="span"><option value="0">全部采样</option><option value="3">3 周期</option><option value="1">1 周期</option><option value=".02">局部细节</option></select></label>
+<label>平移 <input type="range" min="0" max="1000" step="any" value="1000" id="position"></label>
+<button id="peak">定位最低点</button><span id="cursor"></span></nav>
+<section id="charts"></section>
+<footer><p id="limits"></p><a id="cir">嘉立创仿真网表</a>　<a id="csv">导出采样 CSV</a></footer>
+</main>
+<script>
+'use strict';
+const data = __POWEREDA_DATA__;
+const $ = id => document.getElementById(id);
+const t = data.time.map(s => s * 1e6), first = t[0], last = t.at(-1);
+const p = data.point, half = data.topology === 'halfbridge';
+const fmt = v => Number(v.toPrecision(6)).toString();
+const corner = {nominal:'标称工况',nom_full:'标称输入 · 满载',min_full:'最低输入 · 满载',max_full:'最高输入 · 满载',nom_half:'标称输入 · 半载'};
+$('title').textContent = (half ? '半桥' : data.topology.toUpperCase()) + '  ·  ' +
+  (half ? p.vbus : p.vin+' V → '+p.voutTarget) + ' V  /  ' + p.ioutNom + ' A　' + (corner[data.id] || data.id);
+$('params').textContent = [data.engine, p.parameterSource === 'CALC' ? '规格计算' : '工程清单',
+  (p.fswHz / 1000) + ' kHz', half ? '死区 ' + p.deadTimeNs + ' ns' : 'L1 ' + p.lUh + ' µH  ·  COUT 有效值 ' + p.cOutUf + ' µF',
+  t.length.toLocaleString() + ' 个采样点'].join('　');
+$('status').textContent = data.analysis.status;
+$('status').className = ({SIM_FAIL:'fail', SIM_WARNING:'warn'})[data.analysis.status] || '';
+const m = data.analysis.metrics;
+$('summary').textContent = [half ? '母线峰值 ' + m.vbusPeakV + ' V　负载有效电流 ' + m.iLoadRmsA + ' A　双管重叠采样 ' + m.shootThroughOverlapSamples :
+  '输出均值 ' + m.voutMeanV + ' V　峰峰值 ' + m.voutRippleMv + ' mV　电感峰值电流 ' + m.iInductorPeakA + ' A',
+  ...data.analysis.findings.map(f=>f.detail)].join('\n');
+$('limits').textContent = data.limits + ' 指标根据原始数据计算。移动指针可同步查看各通道在最近采样时刻的数值。';
+$('cir').href = data.cir; $('csv').href = data.csv;
+const colors = ['#007c72','#235ca4','#b85d18','#7754a1'];
+const left = 84, right = 22;
+let start, end, index = t.length - 1;
+const panes = data.traces.map(({name,values},i)=>{
+  const node = document.createElement('article');
+  node.innerHTML = '<div class="row"><b></b><output></output></div><canvas></canvas>';
+  $('charts').append(node);
+  const color = colors[i % colors.length], unit = name.startsWith('v') ? 'V' : 'A';
+  node.querySelector('b').textContent = name.toUpperCase() + '  /  ' + unit;
+  const canvas = node.querySelector('canvas'), label = node.querySelector('output');
+  label.style.color = color;
+  canvas.onpointermove = e=>{
+    const x = Math.max(0, Math.min(1, (e.offsetX - left) / (canvas.clientWidth-left-right)));
+    const target = start + (end-start)*x;
+    index = t.findIndex(v=>v>=target);
+    if(index<0) index=t.length-1;
+    if(index && target-t[index-1]<t[index]-target) index--;
+    paint();
+  };
+  return {canvas,label,values,color,unit};
+});
+function paint(){
+  $('cursor').textContent = 't = ' + t[index].toFixed(5) + ' µs';
+  const a = Math.max(0,t.findIndex(v=>v>=start)-1), stop = t.findIndex(v=>v>end), b = stop<0 ? t.length-1 : stop;
+  for (const {canvas,label,values,color,unit} of panes){
+    const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+    canvas.width=w*dpr;canvas.height=h*dpr;
+    const c=canvas.getContext('2d'); c.scale(dpr,dpr);
+    let min=Infinity,max=-Infinity;
+    for(let j=a;j<=b;j++){min=Math.min(min,values[j]);max=Math.max(max,values[j])}
+    const diff=max-min||1;
+    const x=j=>left+(w-left-right)*(t[j]-start)/(end-start),y=j=>12+(h-42)*(max-values[j])/diff;
+    label.textContent=fmt(values[index])+' '+unit;
+    c.font='12px Consolas,monospace'; c.fillStyle='#476075'; c.strokeStyle='#e0e9ec';
+    c.beginPath();
+    for(let j=0;j<=4;j++){
+      const v=12+(h-42)*j/4,u=left+(w-left-right)*j/4;
+      c.moveTo(left,v);c.lineTo(w-right,v);c.moveTo(u,12);c.lineTo(u,h-30);
+      c.textAlign='right';c.fillText(fmt(max-(max-min)*j/4),left-8,v+4);
+      c.textAlign=j===4?'right':j?'center':'left';
+      if(w>540||j%4===0)c.fillText((start+(end-start)*j/4).toFixed(end-start<1?4:2)+' µs',u,h-7);
+    }
+    c.stroke();c.beginPath();c.rect(left,0,w-left-right,h-24);c.clip();
+    c.beginPath();c.strokeStyle=color;c.lineWidth=1.45;
+    for(let j=a;j<=b;j++)c.lineTo(x(j),y(j));
+    c.stroke();c.beginPath();c.strokeStyle='#526d7d';c.setLineDash([4,4]);c.moveTo(x(index),4);c.lineTo(x(index),h-24);c.stroke();
+    c.beginPath();c.fillStyle=color;c.arc(x(index),y(index),3.6,0,Math.PI*2);c.fill();
+  }
+}
+function update(center){
+  const span = Math.min(last-first, Number($('span').value)*1e6/p.fswHz || last-first);
+  $('position').disabled = span>=last-first;
+  if(center!=null && !$('position').disabled) $('position').value = 1000*(center-first-span/2)/(last-first-span);
+  start=first+(last-first-span)*Number($('position').value)/1000;end=start+span;
+  if(t[index]<start||t[index]>end) index=Math.max(0,t.findIndex(v=>v>=(start+end)/2));
+  paint();
+}
+$('peak').onclick=()=>{
+  const v=panes[0].values;
+  index=v.reduce((best,n,i)=>n<v[best]?i:best,0);
+  $('span').value='.02'; update(t[index]);
+};
+$('span').onchange=()=>update(t[index]);$('position').oninput=()=>update();
+window.onresize=paint;update();
+</script></html>

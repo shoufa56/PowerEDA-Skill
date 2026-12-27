@@ -15,6 +15,7 @@
 2. **检查 Node.js 版本**：
    - 运行 `node -v`，确认 **Node.js `>= 18.0.0`**。
    - 本项目 **零第三方 npm 依赖**，**不需要运行 `npm install`**。
+   - 电路仿真直接使用完整仓库内的 `vendor/ngspice/`。保留该目录的原始字节和许可文件，无需额外安装 NGspice 或 EDA 扩展。仅做仿真时可以跳过 EDA 环境检测。
 3. **探测本机是否已安装嘉立创 EDA 专业版**（非阻塞，未安装时不要中止流程）：
    - Windows 常见路径：`D:\lceda-pro\lceda-pro.exe`、`C:\Program Files\JLCEDA-Pro\lceda-pro.exe` 或已加入 `PATH` 的 `lceda-pro` / `easyeda-pro`。
    - 推荐版本：**嘉立创 EDA 专业版 `v4.1.120+`**（实测 `4.1.128`，官方原生内置 CLI，**无需导入任何 `.eext` 浏览器插件或配置第三方 MCP**）。
@@ -46,7 +47,7 @@ node scripts/run-all-cases.js
 
 验收标准：
 - `npm test` 全部单元测试 `PASS`（覆盖电源计算、立创选型、零锐角路由、原生 DRC、`.epcb2` 解析、ECO 增量改版与 17+ 项专项审查）；
-- `scripts/run-all-cases.js` 输出 `ALL 7 VERIFICATION STEPS PASSED`。
+- `npm test` 包含 NGspice WASM 实际求解测试。`scripts/run-all-cases.js` 末尾应显示全部离线验证步骤通过。
 
 ---
 

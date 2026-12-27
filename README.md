@@ -3,7 +3,7 @@
 > **参赛话题**：`#嘉立创EDA AI生态热身赛`  
 > **参赛赛道**：AI Agent 赛道（Agent Skill）  
 > **官方 EDA 接入协议**：直接基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，遵循 `doctor` / `mode` / `open` / `session` / `invoke --code-file` / `doc` / `format validate` 协议，无需第三方 MCP）  
-> **实测验证环境**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js v22（零第三方依赖）· 版本 `v0.9.0`
+> **实测验证环境**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js v22（零第三方 npm 依赖）· 版本 `v0.9.0`
 
 面向电源硬件工程师的跨模型开源 **Agent Skill**，直连嘉立创 EDA 专业版官方内置 CLI（`lceda-pro`）与 `.eprj3` 文件夹工程（**零第三方 `.eext` 插件、零外部 MCP、零 npm 依赖**），支持 **2 层 / 4 层（`TOP / IN1_GND / IN2_PWR / BOT_GND`）工业级电源板设计**，覆盖 **Buck、四层防反接+UVLO+双路 Buck Pro、Boost、单相桥式整流、LDO 及 80V/30A 2.4kW 四层 2oz 工业半桥驱动板（EG2106 + 双 150V/100A MOSFET）**，打通 **「自然语言轻量对齐 → 电气参数计算 → 立创商城真实封装选型 → 规范真连线原理图生成 → 电源分级 DRC（含 `device2device`）与零锐角自定义四层 PCB 布局布线（禁用自动布线）→ 18+ 项真实 `.epcb2` 焊盘级专项审查（含 `FMT-01/02` 官方格式校验、`PCB-03` 防锐角 + 发板前人工必核清单）→ 嘉立创桌面端逐层真图自检 → 一键制造资料导出（Gerber/BOM/PnP/3D STEP + 产物完整性核验）→ 需求变更增量改版（ECO）复验」** 完整工程闭环。
 
@@ -25,6 +25,20 @@
 - **增量改版**：`用 PowerEDA-Skill 把现有 Buck 工程电流从 2A 升级到 3A，锁定未受影响器件并输出前后对比`
 
 ---
+
+## 离线电路仿真与波形查看
+
+拿到完整仓库并安装 Node.js 后即可仿真。PowerEDA 随仓库提供[嘉立创官方扩展使用的 NGspice 46 WASM](vendor/ngspice/README.md)，无需另装仿真器、扩展或 npm 包。支持 Buck、Boost 和半桥的开环功率级。
+
+```bash
+# 先按规格估算 3A Buck，直接打开 out/sim/estimate/buck_nominal.html 看波形
+node bin/powereda.js simulate --spec examples/case1-buck-12v-5v-2a/spec_eco_3a.json --out-dir out/sim/estimate
+
+# 完成下文 Case 1 的改版后，按选型清单复核四个工况
+node bin/powereda.js simulate --manifest out/case1_eco/PowerEDA-Buck-Case1_ECO_manifest.json --sweep --out-dir out/sim/eco
+```
+
+打开 `simulation.md` 查看计算值、仿真取值和告警。已有嘉立创 NGspice 扩展时，可导入 `*_lceda.cir` 再算一次。详见[仿真参数、CSV 对比与判定范围](docs/simulation.md)。
 
 ## 嘉立创 EDA 专业版桌面端真图实测（旗舰四层板与逐层内电层实拍）
 
@@ -83,7 +97,7 @@
 
 | 序号 | 立项目标维度 | 验收标准 | 完成状态 | 实测核验依据 |
 |---|---|---|---|---|
-| 1 | 电源参数计算引擎 | 支持 Buck、Boost、LDO、单相桥式整流滤波及 80V/30A 工业半桥驱动，输出电感/饱和电流、纹波、E96 分压、UVLO 启机阈值、后级 LDO 压差热裕量、DC-Bias、过压、条件热降额及 IPC-2152 线宽约束 | ✅ 已完成 | `npm test`（102/102 项单元测试全通过，含共享 `validatePowerSpec`、v0.8.0 7 项 P1 安全埋错拦截验证及 v0.9.0 阶段二 36 项 PCB 布线质量分析验证） |
+| 1 | 电源参数计算引擎 | 支持 Buck、Boost、LDO、单相桥式整流滤波及 80V/30A 工业半桥驱动，输出电感/饱和电流、纹波、E96 分压、UVLO 启机阈值、后级 LDO 压差热裕量、DC-Bias、过压、条件热降额及 IPC-2152 线宽约束 | ✅ 已完成 | `npm test`（含离线仿真、共享 `validatePowerSpec`、v0.8.0 7 项 P1 安全埋错拦截验证及 v0.9.0 阶段二 36 项 PCB 布线质量分析验证） |
 | 2 | 立创商城真实封装选型 | 拒绝 `C99` 伪编号与无封装器件，100% 采用立创商城实测带封装料号并导出 BOM | ✅ 已完成 | `test/parts.test.js` + 全案例实测 `BOM-01` 100% 合规 |
 | 3 | 规范 `.eprj3` 真连线原理图生成 | 正交母线 + T 型节点 + 功能区框 + 避让 A4 标题栏 + 无分段重影文字 + 预期网表闭环核验 | ✅ 已完成 | 全部工程均经桌面端 2200px 真图复核，`wireErrors=[]`、`overlapCount=0`、`drcErrorCount=0`、0 `$1N` 孤岛网 |
 | 4 | 电源约束零锐角自定义 PCB 布局布线 | **禁用 `autoRouting`**；写入原生 `PCB_Drc`（含 `device2device=20mil`）+ 真实 BBox 手焊级零叠压布局 + 零锐角 135°/90° 自定义布线 + 2/4 层铜皮岛与 M3 孔 | ✅ 已完成 | 半桥 REV4、Buck 4L Pro 及基础案例全部实测 `ratlinesTotal=0`、`drcCount=0`、`PCB-03` **0 锐角/0 怪角**、**0 叠压** |
@@ -95,14 +109,14 @@
 
 ## 手动安装与环境准备（如不使用上方 AI 一键配齐）
 
-1. 安装 **Node.js `>= 18.0.0`**（本项目**零第三方依赖**，无需 `npm install`）。
+1. 安装 **Node.js `>= 18.0.0`**（本项目**零第三方 npm 依赖**，无需 `npm install`）。
 2. 安装 **嘉立创 EDA 专业版桌面客户端 `v4.1.120+`**（实测版本 `JLCEDA Pro 4.1.128`，默认半离线模式即可）。
 3. 克隆仓库并验证环境：
    ```bash
    git clone https://github.com/shoufa56/PowerEDA-Skill.git
    cd PowerEDA-Skill
 
-   # 1. 运行离线单元测试（102 项）与计算/隐患板审查（无需打开 EDA）
+   # 1. 运行离线单元测试、NGspice 求解及计算与隐患板审查（无需打开 EDA）
    npm test
    node scripts/run-all-cases.js
 
@@ -215,7 +229,7 @@ node scripts/run-all-cases.js --live
 
 | 命令 | 是否需要 `lceda-pro` | 覆盖内容 | 输出口径 |
 |---|---|---|---|
-| `npm test` | 否 | 102 项单元测试（含原有 66 项计算/选型/HV 间距边界/铺铜几何/格式负测/v0.8.0 7 大埋错与防篡改门禁，以及 `v0.9.0` 36 项阶段二 PCB 布线质量与拓扑分析测试） | Node `node --test` |
+| `npm test` | 否 | 自动化测试（含 NGspice 求解、原有 66 项计算/选型/HV 间距边界/铺铜几何/格式负测/v0.8.0 7 大埋错与防篡改门禁，以及 `v0.9.0` 36 项阶段二 PCB 布线质量与拓扑分析测试） | Node `node --test` |
 | `node scripts/run-all-cases.js` | **否**（OFFLINE 层，永不调用 `lceda-pro`） | 6 个样例 calc 结构校验 + Case 4 隐患板拦截（≥6 `CRITICAL`）+ HV 口径一致性（calc / DRC / 审计 / 过孔 23mil + 共享自举配对分类，`BOOT_A` 属 HV）+ 半桥离线布线自检（读受跟踪 fixture `test/fixtures/halfbridge-rev4b-pads.json`，严格 `23mil`，缺 fixture 直接失败）+ `docs/verification/*.json` 证据 schema | 末行打印 `ALL 13 VERIFICATION STEPS PASSED (8 commands + 5 checks) (OFFLINE ONLY — no lceda-pro EDA run)`，写出 `out/verify/run-all-cases-report.json` |
 | `node scripts/run-all-cases.js --live` | **是**（LIVE 层） | Case 1+ECO / 2 / 3 / 5 / 6 的 `generate → route → audit --format-validate`，Case 5/6 追加 `export`（Gerber/BOM/PnP/3D STEP + 格式门禁），并校验 `--format-validate` 门禁（`ERROR=0`、`REF_DANGLING=0`） | 末行打印 `FULL LIVE EDA`；需本机安装并运行嘉立创 EDA 专业版 |
 
@@ -241,6 +255,7 @@ PowerEDA-Skill/
 │   ├── audit/                         # .epcb2 V3 日志+封装焊盘直读解析器 + 18+ 项电源专项审查器（含 FMT-01/02、PCB-02/03 + 发板前人工终检清单）
 │   ├── safety/                        # 独立打板前安全审查引擎（SAFE-01~14 绝缘与FMEA / 器件应力 / 多工况热矩阵 / 过孔载流 / EMI回流 / Gerber制造 / 首板测试计划）
 │   ├── pcb-routing-review/            # 只读 PCB 布线质量与电力电子拓扑专项分析引擎（20 项加权检查、误差传播、traceNetPath、双拥塞、功率/驱动/采样/开关节点/地回流/Gerber 审查）
+│   ├── sim/                           # NGspice 求解、波形分析和离线查看器
 │   └── revise/reviser.js              # 增量改版 (ECO) 原位替换、跨封装引脚微桥接与前后量化对比引擎
 ├── scripts/
 │   ├── run-all-cases.js               # 一键可复现验证脚本（离线 / 实机双模式）
@@ -251,7 +266,8 @@ PowerEDA-Skill/
 ├── examples/                          # 6 个完整可复现测试案例及 ECO 变更规格
 ├── benchmarks/model-compatibility.md  # 多模型厂商横向实测记录（v0.7.0 统一基准，已实测/待验证逐项标注）
 ├── docs/verification/                 # 受版本控制的本轮验证证据摘要（v0.7.0-evidence.json，不含 out/ 大目录）
-└── test/                              # 102 项自动化单元测试（含原有 66 项全量回归 + 36 项阶段二 PCB 布线质量与拓扑分析测试）
+├── vendor/ngspice/                    # 固定版本的 WASM 引擎、校验值和上游许可
+└── test/                              # 离线回归和 NGspice 求解测试
 ```
 
 ---
