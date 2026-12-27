@@ -14,7 +14,8 @@ const { auditPowerDesign, renderAuditMarkdown, evaluateFormatGate } = require('.
 const { runSafetyReview, renderSafetyMarkdown, verifyReleaseSignOff } = require('../lib/safety');
 const { runPcbRoutingReview, renderRoutingReviewMarkdown } = require('../lib/pcb-routing-review');
 const { runCircuitSimulation, renderSimulationMarkdown } = require('../lib/sim');
-const { revisePowerProject, renderEcoMarkdown } = require('../lib/revise/reviser');
+const { revisePowerProject, renderEcoMarkdown, evaluateEcoGate } = require('../lib/revise/reviser');
+const { runAutopilotPipeline, renderAutopilotMarkdown } = require('../lib/pipeline/autopilot');
 
 function parseArgs(argv) {
   const cmd = argv[2];
@@ -41,11 +42,12 @@ Usage:
   node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless | --live-ui] [--allow-fail]
   node bin/powereda.js route    --manifest <manifest.json> [--out-dir <dir>] [--optimize] [--headless | --live-ui] [--preview-3d] [--no-format-validate] [--allow-fail]
   node bin/powereda.js audit    (--manifest <manifest.json> | --fixture <flawed.json> | --eprj3 <path> --spec <spec.json>) [--pcb-report <pcb.json>] [--out <audit.json>] [--md <audit.md>] [--format-validate] [--strict | --allow-fail]
-  node bin/powereda.js safety-audit (--manifest <manifest.json> | --eprj3 <path> --spec <spec.json> | --fixture <safety_fixture.json>) [--safety-profile <safety.json>] [--gerber <board_Gerber.zip>] [--project-version <ver>] [--out <safety.json>] [--md <safety.md>] [--strict | --allow-fail]
+  node bin/powereda.js safety-audit (--manifest <manifest.json> | --eprj3 <path> --spec <spec.json> | --fixture <safety_fixture.json>) [--safety-profile <safety.json>] [--gerber <board_Gerber.zip>] [--sim-report <sim.json>] [--project-version <ver>] [--out <safety.json>] [--md <safety.md>] [--strict | --allow-fail]
   node bin/powereda.js routing-review (--eprj3 <path> | --epcb2 <path> | --manifest <manifest.json>) [--esch2 <path>] [--spec <spec.json>] [--topology buck|boost|halfbridge] [--gerber <board_Gerber.zip>] [--min-clearance-mil <n>] [--skip-mfg] [--out <review.json>] [--md <review.md>] [--quiet] [--allow-fail]
   node bin/powereda.js simulate (--spec <spec.json> | --manifest <manifest.json>) [--engine wasm|native] [--ngspice-bin <path>] [--sweep] [--netlist-only] [--compare-csv <lceda.csv>] [--out-dir <dir>] [--out <sim.json>] [--md <sim.md>] [--quiet] [--allow-fail]
-  node bin/powereda.js export   (--manifest <manifest.json> | --eprj3 <path>) [--out-dir <dir>] [--prefix <name>] [--formats gerber,bom,pnp,step] [--bom-format csv|xlsx] [--pnp-format csv|xlsx] [--pnp-unit mm|mil] [--headless | --live-ui] [--no-format-validate] [--release --safety-report <safety.json> [--sign-off <signoff.json>] [--gerber <gerber.zip>] [--project-version <ver>] [--verify-only]] [--allow-fail]
+  node bin/powereda.js export   (--manifest <manifest.json> | --eprj3 <path>) [--out-dir <dir>] [--prefix <name>] [--formats gerber,bom,pnp,step] [--bom-format csv|xlsx] [--pnp-format csv|xlsx] [--pnp-unit mm|mil] [--headless | --live-ui] [--no-format-validate] [--release --safety-report <safety.json> [--sign-off <signoff.json>] [--gerber <gerber.zip>] [--sim-report <sim.json>] [--require-sim] [--project-version <ver>] [--verify-only]] [--allow-fail]
   node bin/powereda.js revise   --manifest <manifest.json> --new-spec <spec_eco.json> [--out-dir <dir>] [--headless | --live-ui] [--preview-3d] [--allow-fail]
+  node bin/powereda.js pipeline --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--offline | --live] [--optimize] [--engine wasm|native] [--sweep] [--safety-profile <safety.json>] [--gerber <gerber.zip>] [--sign-off <signoff.json>] [--project-version <ver>] [--no-remediate] [--max-remediate <n>] [--require-release-gate] [--quiet] [--allow-fail]
   node bin/powereda.js help
 `);
 }
@@ -299,6 +301,9 @@ async function main() {
     if (flags['project-version']) {
       reviewInput.projectVersion = String(flags['project-version']);
     }
+    if (flags['sim-report']) {
+      reviewInput.simReportPath = path.resolve(flags['sim-report']);
+    }
     const report = runSafetyReview(reviewInput);
     const md = renderSafetyMarkdown(report, title);
     if (flags.out) {
@@ -354,6 +359,8 @@ async function main() {
         safetyReport,
         eprj3Path,
         gerberPath: flags.gerber || safetyReport.artifacts?.gerberPath || null,
+        simReportPath: flags['sim-report'] ? path.resolve(flags['sim-report']) : (safetyReport.artifacts?.simReportPath || null),
+        requireSimulation: Boolean(flags['require-sim']),
         signOff,
         expectedProjectVersion: flags['project-version'] || safetyReport.artifacts?.projectVersion || null,
       });
@@ -452,13 +459,9 @@ async function main() {
     });
     process.stdout.write(renderEcoMarkdown(eco));
     console.log('\nECO Report JSON:', eco.ecoJsonPath);
-    const ecoGateFailures = [];
-    if ((eco.afterAudit?.summary?.critical ?? 0) > 0) ecoGateFailures.push(`afterAudit.critical=${eco.afterAudit.summary.critical}`);
-    if ((eco.pcbReport?.edaVerification?.ratlinesTotal ?? 0) > 0) ecoGateFailures.push(`ratlines=${eco.pcbReport.edaVerification.ratlinesTotal}`);
-    if ((eco.pcbReport?.edaVerification?.drcCount ?? 0) > 0) ecoGateFailures.push(`drc=${eco.pcbReport.edaVerification.drcCount}`);
-    if ((eco.pcbReport?.bodyClearanceVerification?.collisionCount ?? 0) > 0) ecoGateFailures.push(`collisions=${eco.pcbReport.bodyClearanceVerification.collisionCount}`);
-    if (ecoGateFailures.length && !flags['allow-fail']) {
-      console.error(`GATE FAILED (revise): ${ecoGateFailures.join(', ')}`);
+    const ecoGate = evaluateEcoGate(eco, { requireFormatValidate: Boolean(flags['format-validate']) });
+    if (!ecoGate.ok && !flags['allow-fail']) {
+      console.error(`GATE FAILED (revise): ${ecoGate.failures.join(', ')}`);
       process.exit(2);
     }
     return;
@@ -549,6 +552,46 @@ async function main() {
     if (!flags.quiet) process.stdout.write(md);
     if (!flags['allow-fail'] && (report.verdict === 'SIM_FAIL' || report.verdict === 'SIM_INCOMPLETE')) {
       console.error(`SIMULATION GATE (${report.verdict}): engine=${report.engine?.version || 'NOT_INSTALLED'}`);
+      process.exit(2);
+    }
+    return;
+  }
+  if (cmd === 'pipeline') {
+    if (!flags.spec) throw new Error('pipeline requires --spec <spec.json>');
+    const spec = JSON.parse(fs.readFileSync(flags.spec, 'utf8'));
+    const safetyProfile = flags['safety-profile']
+      ? JSON.parse(fs.readFileSync(flags['safety-profile'], 'utf8'))
+      : {};
+    const signOff = flags['sign-off']
+      ? JSON.parse(fs.readFileSync(flags['sign-off'], 'utf8'))
+      : null;
+    const isOffline = flags.live ? false : true;
+    const report = await runAutopilotPipeline({
+      spec,
+      projectName: flags.name || null,
+      outDir: flags['out-dir'] ? path.resolve(flags['out-dir']) : null,
+      offline: isOffline,
+      optimize: Boolean(flags.optimize),
+      headless: flags['live-ui'] ? false : true,
+      liveUi: Boolean(flags['live-ui']),
+      keepOpen: Boolean(flags['keep-open'] || flags['live-ui']),
+      engine: flags.engine || null,
+      ngspiceBin: flags['ngspice-bin'] || null,
+      sweep: Boolean(flags.sweep),
+      safetyProfile,
+      gerberPath: flags.gerber ? path.resolve(flags.gerber) : null,
+      signOff,
+      projectVersion: flags['project-version'] || null,
+      autoRemediate: !flags['no-remediate'],
+      maxRemediationRounds: flags['max-remediate'] != null ? Number(flags['max-remediate']) : 2,
+      requireReleaseGate: Boolean(flags['require-release-gate']),
+    });
+    if (!flags.quiet) {
+      process.stdout.write(renderAutopilotMarkdown(report));
+      console.log('\nPipeline Report JSON:', report.reportJsonPath);
+    }
+    if (!report.gatePassed && !flags['allow-fail']) {
+      console.error(`GATE FAILED (pipeline): ${report.gateFailures.join(', ')}`);
       process.exit(2);
     }
     return;

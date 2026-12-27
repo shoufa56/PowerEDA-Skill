@@ -1,0 +1,405 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const { calculatePowerDesign } = require('../lib/calc');
+const { resolveCustomPartSpec } = require('../lib/parts/lcsc-selector');
+const { buildSchematicBlueprint } = require('../lib/schematic/topologies');
+const { evaluateEcoGate } = require('../lib/revise/reviser');
+const { runSafetyReview, verifyReleaseSignOff } = require('../lib/safety');
+const { runCircuitSimulation } = require('../lib/sim');
+const { buildAutoRemediationSpec, runAutopilotPipeline } = require('../lib/pipeline/autopilot');
+
+// Minimal ZIP writer for Gerber release-gate tests (stored, zero third-party deps)
+function createMinimalZip(outPath, files) {
+  const crcTable = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    crcTable[i] = c >>> 0;
+  }
+  const crc32 = (buf) => {
+    let c = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const dataBuf = Buffer.isBuffer(content) ? content : Buffer.from(String(content), 'utf8');
+    const crc = crc32(dataBuf);
+    const local = Buffer.alloc(30 + nameBuf.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(dataBuf.length, 18);
+    local.writeUInt32LE(dataBuf.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    nameBuf.copy(local, 30);
+    locals.push(local, dataBuf);
+
+    const central = Buffer.alloc(46 + nameBuf.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(dataBuf.length, 20);
+    central.writeUInt32LE(dataBuf.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    nameBuf.copy(central, 46);
+    centrals.push(central);
+    offset += local.length + dataBuf.length;
+  }
+  const centralBuf = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(centrals.length, 8);
+  eocd.writeUInt16LE(centrals.length, 10);
+  eocd.writeUInt32LE(centralBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  fs.writeFileSync(outPath, Buffer.concat([...locals, centralBuf, eocd]));
+}
+
+function buildMinimalGerberFiles() {
+  const fmt = (mm) => Math.round(mm * 10000);
+  return {
+    'Gerber_BoardOutlineLayer.GKO': [
+      '%FSLAX44Y44*%', '%MOMM*%', '%ADD10C,0.100*%', 'D10*',
+      `X0Y0D02*`, `X${fmt(68)}Y0D01*`, `X${fmt(68)}Y${fmt(34)}D01*`,
+      `X0Y${fmt(34)}D01*`, `X0Y0D01*`, 'M02*',
+    ].join('\n'),
+    'Gerber_TopLayer.GTL': [
+      '%TF.FileFunction,Copper,L1,Top*%', '%FSLAX44Y44*%', '%MOMM*%', '%ADD10C,0.500*%', 'D10*',
+      `X${fmt(5)}Y${fmt(10)}D02*`, `X${fmt(20)}Y${fmt(10)}D01*`,
+      `X${fmt(5)}Y${fmt(12.5)}D02*`, `X${fmt(20)}Y${fmt(12.5)}D01*`, 'M02*',
+    ].join('\n'),
+    'Gerber_BottomLayer.GBL': [
+      '%TF.FileFunction,Copper,L2,Bot*%', '%FSLAX44Y44*%', '%MOMM*%', '%ADD10C,0.500*%', 'D10*',
+      `X${fmt(6)}Y${fmt(6)}D02*`, `X${fmt(60)}Y${fmt(6)}D01*`, 'M02*',
+    ].join('\n'),
+    'Gerber_TopSolderMaskLayer.GTS': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
+    'Gerber_BottomSolderMaskLayer.GBS': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
+    'Gerber_TopSilkscreenLayer.GTO': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
+    'Gerber_BottomSilkscreenLayer.GBO': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
+    'Drill_PTH_Through.DRL': 'M48\nMETRIC,TZ\nT1C0.300\n%\nT1\nX015000Y015000\nM30\n',
+  };
+}
+
+// =========================================================================
+// P0-1: ECO exit-code gate alignment with real ecoReport fields
+// =========================================================================
+test('P0-1: evaluateEcoGate fails closed on actual ecoReport fields (auditAfterUnderNewSpec, pcbEcoVerification, schematicEcoVerification)', () => {
+  // 1. Real ecoReport with CRITICAL audit finding -> MUST FAIL
+  const critEco = {
+    auditAfterUnderNewSpec: { critical: 2, warning: 0, pass: 10, verdict: 'CRITICAL_FAIL' },
+    pcbEcoVerification: { ratlinesTotal: 0, drcCount: 0, collisionCount: 0 },
+  };
+  const r1 = evaluateEcoGate(critEco);
+  assert.equal(r1.ok, false);
+  assert.ok(r1.failures.some((f) => f.includes('afterAudit.critical=2')));
+
+  // 2. Real ecoReport with PCB ratlines, DRC errors, and body collisions -> MUST FAIL
+  const pcbBadEco = {
+    auditAfterUnderNewSpec: { critical: 0, warning: 0, pass: 12 },
+    schematicEcoVerification: { errors: [], disconnectedAfterEco: [{ ref: 'L1', connectedPins: 1 }], drcErrorCount: 1, overlapCount: 0 },
+    pcbEcoVerification: { ratlinesTotal: 3, drcCount: 4, collisionCount: 1, failedConnections: 2 },
+  };
+  const r2 = evaluateEcoGate(pcbBadEco);
+  assert.equal(r2.ok, false);
+  assert.ok(r2.failures.includes('schEco.disconnected=1'));
+  assert.ok(r2.failures.includes('schEco.drcErrors=1'));
+  assert.ok(r2.failures.includes('ratlines=3'));
+  assert.ok(r2.failures.includes('drc=4'));
+  assert.ok(r2.failures.includes('collisions=1'));
+  assert.ok(r2.failures.includes('failedConnections=2'));
+
+  // 3. Missing audit/PCB sections -> fail-closed (NEVER silently ok)
+  const missingEco = {};
+  const r3 = evaluateEcoGate(missingEco);
+  assert.equal(r3.ok, false);
+  assert.ok(r3.failures.includes('afterAudit.missing'));
+  assert.ok(r3.failures.includes('pcbEcoVerification.missing'));
+
+  // 4. Clean ECO report -> PASS
+  const cleanEco = {
+    auditAfterUnderNewSpec: { critical: 0, warning: 0, pass: 14 },
+    schematicEcoVerification: { errors: [], disconnectedAfterEco: [], drcErrorCount: 0, overlapCount: 0 },
+    pcbEcoVerification: { ratlinesTotal: 0, drcCount: 0, collisionCount: 0, failedConnections: 0, acuteAngles: 0, oddAngles: 0, remainingDangling: 0 },
+  };
+  const r4 = evaluateEcoGate(cleanEco);
+  assert.equal(r4.ok, true);
+  assert.deepEqual(r4.failures, []);
+});
+
+// =========================================================================
+// P0-2: NGSpice simulation wired into safety review & formal release gate
+// =========================================================================
+test('P0-2: Safety review & formal release gate enforce NGSpice simulation verdict, anti-tamper SHA-256, and CLI --require-sim', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'powereda-p02-sim-gate-'));
+  try {
+    const binPath = path.join(__dirname, '..', 'bin', 'powereda.js');
+    const projDir = path.join(tmpDir, 'SimGateBoard');
+    fs.mkdirSync(path.join(projDir, 'pcb'), { recursive: true });
+    fs.mkdirSync(path.join(projDir, 'sch'), { recursive: true });
+    const eprjPath = path.join(projDir, 'SimGateBoard.eprj3');
+    fs.writeFileSync(eprjPath, JSON.stringify({ name: 'SimGateBoard' }));
+    fs.writeFileSync(path.join(projDir, 'pcb', 'board.epcb2'), '["DOCTYPE","PCB","1.0"]\n');
+    fs.writeFileSync(path.join(projDir, 'sch', 'main.esch2'), '["DOCTYPE","SCH","1.0"]\n');
+
+    const gerberZip = path.join(tmpDir, 'SimGateBoard_Gerber.zip');
+    createMinimalZip(gerberZip, buildMinimalGerberFiles());
+
+    const spec = { topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 2, fswKHz: 400, vref: 0.596 };
+    const calc = calculatePowerDesign(spec);
+    const parts = buildSchematicBlueprint(calc).parts;
+
+    // Run real bundled WASM NGSpice simulation
+    const simDir = path.join(tmpDir, 'sim');
+    const simReport = runCircuitSimulation({ spec, calc, outDir: simDir });
+    const simPath = path.join(simDir, 'simulation.json');
+    fs.writeFileSync(simPath, JSON.stringify(simReport, null, 2));
+    assert.ok(['SIM_PASS', 'SIM_WARNING'].includes(simReport.verdict), `Expected executed WASM sim, got ${simReport.verdict}`);
+
+    const baseReviewArgs = {
+      spec,
+      calc,
+      parts,
+      eprj3Path: eprjPath,
+      gerberPath: gerberZip,
+      projectVersion: '1.0.0',
+      diskPcb: {
+        detectedLayerCount: 2,
+        hasSolidBottomGndPour: true,
+        bottomNonGndTracks: 0,
+        danglingPouredCount: 0,
+        pourCount: 4,
+        minTrackToTrackClearanceMil: 40,
+        minTrackToCompPadMil: 12,
+        minSwToFbMil: 84,
+        fbTotalLenMil: 350,
+        swTotalLenMil: 440,
+        viaCountByNet: { GND: 30 },
+        trunkMinWidthByNet: { VOUT: 40, VIN: 30 },
+        components: [{ designator: 'C2', x: 945, y: 815 }, { designator: 'U1', x: 1110, y: 800 }],
+        boardBounds: { x0: 0, y0: 0, x1: 2677, y1: 1339, widthMil: 2677, heightMil: 1339 },
+      },
+      safetyProfile: {
+        insulationGrade: 'functional',
+        overvoltageCategory: 'II',
+        pollutionDegree: 2,
+        materialGroup: 'IIIa',
+        altitudeM: 2000,
+        impulseVoltageV: 330,
+        measuredAirClearanceMm: 1.0,
+        measuredCreepageMm: 1.0,
+        boardEdgeClearanceMm: 1.5,
+        thetaJA: 45,
+        thetaSource: 'datasheet',
+        enclosureType: 'open_bench',
+        airflow: 'natural',
+        pcbMaterial: 'FR4-TG150',
+        boardThicknessMm: 1.6,
+        viaDrillMil: 12,
+        viaPlatingUm: 20,
+      },
+    };
+
+    // 1. SIM_FAIL -> SIM-01 CRITICAL & safety BLOCKED
+    const failSim = { ...simReport, verdict: 'SIM_FAIL' };
+    const repFail = runSafetyReview({ ...baseReviewArgs, simReport: failSim });
+    const sim01Fail = repFail.findings.find((f) => f.id === 'SIM-01');
+    assert.equal(sim01Fail.status, 'CRITICAL');
+    assert.equal(repFail.summary.releaseDecision, 'BLOCKED');
+
+    // 2. SIM_INCOMPLETE -> SIM-01 UNKNOWN & safety BLOCKED
+    const incSim = { ...simReport, verdict: 'SIM_INCOMPLETE' };
+    const repInc = runSafetyReview({ ...baseReviewArgs, simReport: incSim });
+    const sim01Inc = repInc.findings.find((f) => f.id === 'SIM-01');
+    assert.equal(sim01Inc.status, 'UNKNOWN');
+    assert.equal(repInc.summary.releaseDecision, 'BLOCKED');
+
+    // 3. Topology mismatch (boost sim applied to buck board) -> SIM-01 CRITICAL
+    const wrongTopoSim = { ...simReport, topology: 'boost' };
+    const repMismatch = runSafetyReview({ ...baseReviewArgs, simReport: wrongTopoSim });
+    assert.equal(repMismatch.findings.find((f) => f.id === 'SIM-01').status, 'CRITICAL');
+
+    // 4. Real executed sim -> bound SHA-256 & passes formal release gate when WARNINGs signed off
+    const repOk = runSafetyReview({ ...baseReviewArgs, simReportPath: simPath });
+    assert.ok(repOk.artifacts.simReportSha256);
+    assert.equal(repOk.summary.critical, 0);
+    assert.equal(repOk.summary.unknown, 0);
+
+    const safetyJsonPath = path.join(tmpDir, 'safety.json');
+    fs.writeFileSync(safetyJsonPath, JSON.stringify(repOk, null, 2));
+    const warnings = repOk.findings.filter((f) => f.status === 'WARNING');
+    const signOffPath = path.join(tmpDir, 'signoff.json');
+    fs.writeFileSync(
+      signOffPath,
+      JSON.stringify({
+        signer: 'Lead Power Engineer',
+        acknowledgedWarnings: Object.fromEntries(warnings.map((w) => [w.id, 'Reviewed & approved for proto fab'])),
+      })
+    );
+
+    const rPass = spawnSync(
+      process.execPath,
+      [
+        binPath, 'export', '--eprj3', eprjPath, '--release', '--verify-only', '--require-sim',
+        '--safety-report', safetyJsonPath, '--sim-report', simPath, '--sign-off', signOffPath, '--project-version', '1.0.0',
+      ],
+      { encoding: 'utf8' }
+    );
+    assert.equal(rPass.status, 0, `Signed release with valid sim should pass: ${rPass.stderr}`);
+
+    // 5. Tamper with simulation.json after safety audit -> BLOCKED (SIM_REPORT_MODIFIED_AFTER_AUDIT)
+    fs.appendFileSync(simPath, '\n');
+    const rTamper = spawnSync(
+      process.execPath,
+      [
+        binPath, 'export', '--eprj3', eprjPath, '--release', '--verify-only', '--require-sim',
+        '--safety-report', safetyJsonPath, '--sim-report', simPath, '--sign-off', signOffPath, '--project-version', '1.0.0',
+      ],
+      { encoding: 'utf8' }
+    );
+    assert.equal(rTamper.status, 2);
+    assert.match(rTamper.stderr, /SIM_REPORT_MODIFIED_AFTER_AUDIT/);
+
+    // 6. requireSimulation=true with no sim report -> BLOCKED (SIM_REPORT_MISSING)
+    const repNoSim = runSafetyReview(baseReviewArgs);
+    const gateNoSim = verifyReleaseSignOff({
+      safetyReport: repNoSim,
+      eprj3Path: eprjPath,
+      gerberPath: gerberZip,
+      requireSimulation: true,
+      signOff: JSON.parse(fs.readFileSync(signOffPath, 'utf8')),
+      expectedProjectVersion: '1.0.0',
+    });
+    assert.equal(gateNoSim.ok, false);
+    assert.ok(gateNoSim.failures.some((f) => f.includes('SIM_REPORT_MISSING')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+// =========================================================================
+// P1-1: Free IC selection wired through calc -> schematic blueprint
+// =========================================================================
+test('P1-1: Free IC selection hydrates calc parameters, dynamically maps pins, and rejects C99 pseudo-IDs', () => {
+  // 1. Custom Buck IC (MP2359-style) with different Vref, Fsw, and custom pinMap
+  const customBuckSpec = {
+    topology: 'buck',
+    vinMin: 10,
+    vinNom: 12,
+    vinMax: 18,
+    vout: 5,
+    iout: 1.0,
+    ic: {
+      supplierId: 'C14259',
+      name: 'MP2359DJ-LF-Z',
+      footprint: 'SOT-23-6',
+      ratings: { vinMaxV: 24, ioutMaxA: 1.2, fswKHz: 1400, vrefV: 0.81, thetaJA: 110 },
+      pinMap: { BST: '1', GND: '2', FB: '3', EN: '4', VIN: '5', SW: '6' },
+    },
+  };
+  const calc = calculatePowerDesign(customBuckSpec);
+  assert.equal(calc.spec.vref, 0.81, 'calc must inherit custom IC vrefV');
+  assert.equal(calc.spec.fswKHz, 1400, 'calc must inherit custom IC fswKHz');
+  assert.equal(calc.spec.icAbsMaxV, 24, 'calc must inherit custom IC vinMaxV');
+
+  const bp = buildSchematicBlueprint(calc);
+  const u1 = bp.parts.find((p) => p.ref === 'U1');
+  assert.equal(u1.supplierId, 'C14259');
+  assert.equal(u1.name, 'MP2359DJ-LF-Z');
+
+  // Verify U1 pin matchers reflect the custom IC's pinMap, NOT TPS54302's hardcoded pins!
+  const u1Conns = bp.connections.filter((c) => c[0] === 'U1');
+  assert.equal(u1Conns.find((c) => c[2] === 'BST')[1], 'BST|BOOT|CB|1');
+  assert.equal(u1Conns.find((c) => c[2] === 'GND')[1], 'GND|PGND|AGND|2');
+  assert.equal(u1Conns.find((c) => c[2] === 'FB')[1], 'FB|VFB|3');
+  assert.equal(u1Conns.find((c) => c[2] === 'EN')[1], 'EN|SHDN|CE|4');
+  assert.equal(u1Conns.find((c) => c[2] === 'VIN')[1], 'VIN|IN|PVIN|5');
+  assert.equal(u1Conns.find((c) => c[2] === 'SW')[1], 'SW|LX|PH|6');
+
+  // 2. Custom Buck IC without bootstrap capacitor & without pinMap -> omits C3 and uses name-only matchers (no stale TPS54302 numbers)
+  const noBstCalc = calculatePowerDesign({
+    topology: 'buck',
+    vinMin: 10,
+    vinNom: 12,
+    vinMax: 16,
+    vout: 5,
+    iout: 1.5,
+    ic: { supplierId: 'C77889', name: 'CUSTOM-PMOS-BUCK', hasBootstrap: false, ratings: { vrefV: 0.8, fswKHz: 500 } },
+  });
+  const noBstBp = buildSchematicBlueprint(noBstCalc);
+  assert.equal(noBstBp.parts.find((p) => p.ref === 'C3'), undefined, 'hasBootstrap:false must omit C3');
+  assert.equal(noBstBp.connections.find((c) => c[0] === 'U1' && c[2] === 'SW')[1], 'SW|LX|PH');
+
+  // 3. C99 pseudo-ID MUST be rejected in both validatePowerSpec and resolveCustomPartSpec
+  assert.throws(() => calculatePowerDesign({ topology: 'buck', vinNom: 12, vout: 5, iout: 1, ic: { supplierId: 'C9912345' } }), /C99/);
+  assert.throws(() => resolveCustomPartSpec('C9900001', null), /C99/);
+});
+
+// =========================================================================
+// P1-2: Unified end-to-end autopilot pipeline (Design -> Sim -> Audit -> Remediate -> Re-Verify)
+// =========================================================================
+test('P1-2: Unified autopilot pipeline runs offline closed-loop (Design -> Sim -> Audit -> Auto-Remediate -> Re-Verify) and CLI exits cleanly', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'powereda-p12-pipeline-'));
+  try {
+    // 1. Unit check on auto-remediation planner (shoot-through -> increases dead-time; ripple -> tightens rippleRatio)
+    const hbRem = buildAutoRemediationSpec({
+      spec: { topology: 'halfbridge', vbusNom: 80, iout: 30, fswKHz: 25, deadTimeMinNs: 400 },
+      calc: { topology: 'halfbridge' },
+      simReport: { corners: [{ analysis: { findings: [{ id: 'SIM-HB-SHOOT', severity: 'FAIL', detail: '检测到直通重叠' }] } }] },
+    });
+    assert.equal(hbRem.changed, true);
+    assert.equal(hbRem.nextSpec.deadTimeMinNs, 600);
+
+    // 2. Full offline autopilot pipeline on Buck 12V->5V/2A
+    const spec = {
+      name: 'AutoBuckDemo',
+      topology: 'buck',
+      vinMin: 10.5,
+      vinNom: 12,
+      vinMax: 15,
+      vout: 5,
+      iout: 2,
+      fswKHz: 400,
+    };
+    const outDir = path.join(tmpDir, 'run_api');
+    const report = await runAutopilotPipeline({ spec, outDir, offline: true });
+
+    assert.equal(report.schemaVersion, 'powereda-pipeline/v1');
+    assert.equal(report.mode, 'offline');
+    assert.equal(report.gatePassed, true, `Expected offline pipeline gatePassed, got failures: ${report.gateFailures.join(', ')}`);
+    assert.ok(['PIPELINE_PASS', 'PIPELINE_CONDITIONAL_HOLD'].includes(report.verdict));
+    assert.ok(['SIM_PASS', 'SIM_WARNING'].includes(report.final.simVerdict));
+    assert.ok(fs.existsSync(report.reportJsonPath));
+    assert.ok(fs.existsSync(report.reportMdPath));
+    assert.ok(fs.existsSync(report.artifacts.simReportPath));
+    assert.ok(fs.existsSync(report.artifacts.auditReportPath));
+    assert.ok(fs.existsSync(report.artifacts.safetyReportPath));
+
+    // 3. CLI `powereda pipeline --spec ... --offline --quiet` end-to-end execution
+    const binPath = path.join(__dirname, '..', 'bin', 'powereda.js');
+    const specPath = path.join(tmpDir, 'spec.json');
+    fs.writeFileSync(specPath, JSON.stringify(spec, null, 2));
+    const cliOutDir = path.join(tmpDir, 'run_cli');
+    const rCli = spawnSync(
+      process.execPath,
+      [binPath, 'pipeline', '--spec', specPath, '--out-dir', cliOutDir, '--offline', '--quiet'],
+      { encoding: 'utf8' }
+    );
+    assert.equal(rCli.status, 0, `CLI pipeline should exit 0, got ${rCli.status}: ${rCli.stderr}`);
+    assert.ok(fs.existsSync(path.join(cliOutDir, 'pipeline_report.json')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
