@@ -5,17 +5,18 @@
 
 按照赛事要求：**使用同一作品版本和同一组测试样例验证不同大模型厂商**，每家实测通过的厂商均注明模型名称及版本、测试样例、运行命令与预期结果（同一厂商仅计一次）。
 
-## 统一测试基准（同一版本 `v0.7.0` + 同一组测试样例）
+## 统一测试基准（同一版本 `v0.10.0` + 同一组测试样例）
 
-> 当前作品版本：`v0.7.0`（Git commit `9cf3653`，分支 `main`）  
-> 每条已完成记录必须包含：模型厂商 / 模型名称与版本 / Agent 宿主 / 测试日期 / 运行命令 / 样例结果 / 日志与产物摘要（见下方「记录字段」）。**未实测的模型不得填写为通过**。
+> 当前作品版本：`v0.10.0`（分支 `main`）  
+> 每条已完成记录必须包含：模型厂商 / 模型名称与版本 / Agent 宿主 / 测试日期 / 运行命令 / 样例结果 / 日志与产物摘要（见下方「记录字段」）。**未在 `v0.10.0` 上实测的模型不得填写为通过**。
 
 - **客户端版本**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js ≥ 18（零第三方依赖）
 - **统一验证命令**：
   ```bash
-  npm test                       # 单元测试（含 HV 间距 20.5/22/23mil 边界）
+  npm test                       # 全量离线单元测试（含 NGspice WASM、ECO 门禁、仿真发板门禁、自由选芯、自适应布局与交付分仓）
   node scripts/run-all-cases.js  # 离线门禁：结构校验 + 隐患板拦截 + HV 口径 + 半桥离线布线自检
-  node scripts/run-all-cases.js --live   # 实机 EDA 全流程（Case1+ECO / 2 / 3 / 5 / 6 + export + --format-validate）
+  node bin/powereda.js pipeline --spec examples/case1-buck-12v-5v-2a/spec.json --offline --out-dir out/pipeline/bench
+  node scripts/run-all-cases.js --live   # 实机 EDA 全流程（Case1+ECO / 2 / 3 / 5 / 6 + export 物理分仓 + --format-validate）
   ```
 - **统一通过判定标准**（`v0.7.0` 口径，相对 `v0.5.0` 的更新已加粗）：
   1. 全部自动化单元测试通过（`npm test`，覆盖计算、立创选型、自定义布线、`.esch2`/`.epcb2` 解析、ECO 规划、焊盘级间距与 18 项专项审查；**含半桥 HV 间距 20.5 / 22 / 23 mil 边界断言**）；
@@ -45,9 +46,9 @@
 
 | 序号 | 模型厂商 | 模型名称与版本 | Agent 宿主 | 测试日期 | 作品版本 | 测试样例通过情况 | 备注 |
 |---|---|---|---|---|---|---|---|
-| 1 | Google | Gemini（通过 Google Antigravity） | Google Antigravity | 2026-12-21 | `v0.5.0`（**待按 `v0.7.0` 复测**） | 案例 1+ECO / 案例 2 / 案例 3 / 案例 4 全部实测通过 | 全程调用嘉立创官方 `lceda-pro` CLI，禁用自动布线，经本机桌面端真图复核。**该记录为 `v0.5.0` 基线，按赛事「同一作品版本」要求需在 `v0.7.0` 上重跑并更新日期/结果** |
+| 1 | Google | Gemini（通过 Google Antigravity） | Google Antigravity | 2026-12-21 | `v0.5.0`（历史记录，**待按 `v0.10.0` 复测**） | 案例 1+ECO / 案例 2 / 案例 3 / 案例 4 全部实测通过 | 全程调用嘉立创官方 `lceda-pro` CLI，禁用自动布线，经本机桌面端真图复核。**该记录为 `v0.5.0` 旧基线，按赛事「同一作品版本」要求需在 `v0.10.0` 上重跑并更新日期/结果** |
 
-> 说明：上表是旧版 `v0.5.0` 的历史实测记录，**未在 `v0.7.0` 上复测前不得宣称 `v0.7.0` 已完成某厂商验证**。本轮（`v0.7.0`）未新增任何厂商实测，下表状态如实标注为「待验证」。
+> 说明：上表是旧版 `v0.5.0` 的历史实测记录，**未在 `v0.10.0` 上复测前不得宣称 `v0.10.0` 已完成某厂商验证**。本轮（`v0.10.0`）尚未新增多模型厂商实测，下表状态如实标注为「待验证」。
 
 ---
 
@@ -61,7 +62,7 @@
 - [ ] **阿里云**：通义千问 Qwen-Max / Qwen-Coder（低成本模型验证）— 状态：待验证
 - [ ] **智谱 AI**：GLM-4 / GLM-4-Plus — 状态：待验证
 - [ ] **Moonshot**：Kimi K2 — 状态：待验证
-- [ ] **Google（`v0.7.0` 复测）**：Gemini via Antigravity — 状态：待验证（旧记录为 `v0.5.0`）
+- [ ] **Google（`v0.10.0` 复测）**：Gemini via Antigravity — 状态：待验证（旧记录为 `v0.5.0`）
 
 ---
 
@@ -69,8 +70,8 @@
 
 | 项目 | 状态 | 依据 |
 |---|---|---|
-| 作品基线版本 | `v0.7.0`（`9cf3653`） | `package.json` / `README.md` / `SKILL.md` / `HANDOFF.md` 已对齐 |
-| 离线门禁（`npm test` + `run-all-cases.js`） | ✅ 已通过（53/53 单测 + 13/13 离线检查） | `docs/verification/v0.7.0-evidence.json` |
-| 全量实机 EDA 验证（`run-all-cases.js --live`） | ✅ **34/34 步全绿通过**（含全部 6 案例 + ECO + Case 5/6 制造导出） | `docs/verification/v0.7.0-evidence.json` |
-| 半桥 `SW↔Q2.3` 23mil 高压间距修复 | ✅ 离线（`29.3mil`）与实机（`26.9mil`，0 DRC，`PCB-02 PASS`）双闭环通过 | `PowerEDA-C6-202612230828` |
-| 多模型厂商 `v0.7.0` 复测 | ⏳ 待验证 | 本文件，尚无 `v0.7.0` 实测记录 |
+| 作品基线版本 | `v0.10.0` | `package.json` / `README.md` / `SKILL.md` / `HANDOFF.md` 已对齐 |
+| 离线门禁与 GitHub CI（Node 18/20/22） | ✅ 已通过（`npm test` 全量单测 + 13/13 离线步骤） | `.github/workflows/ci.yml` + `scripts/run-all-cases.js` |
+| 全量实机 EDA 验证（历史基线） | ✅ `v0.7.0` 历史记录 34/34 步通过（`v0.10.0` 需复跑刷新证据） | `docs/verification/v0.7.0-evidence.json` |
+| 实物样机打板与温升实测 | ⏳ 待开展（当前仅完成设计验证级） | `README.md` 三级验证分级表 / `HANDOFF.md` |
+| 多模型厂商 `v0.10.0` 复测 | ⏳ 待验证 | 本文件，尚无 `v0.10.0` 实测记录 |

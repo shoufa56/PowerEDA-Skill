@@ -387,6 +387,11 @@ async function main() {
       }
     }
     const outDir = flags['out-dir'] ? path.resolve(flags['out-dir']) : defaultOutDir;
+    const extraReviewFiles = [
+      flags['safety-report'] ? path.resolve(flags['safety-report']) : null,
+      flags['sim-report'] ? path.resolve(flags['sim-report']) : null,
+      flags['sign-off'] ? path.resolve(flags['sign-off']) : null,
+    ].filter(Boolean);
     const report = await exportManufacturingFiles({
       eprj3Path,
       projectId,
@@ -398,6 +403,9 @@ async function main() {
       pnpUnit: flags['pnp-unit'] || 'mm',
       headless: flags['live-ui'] ? false : true,
       validateFormat: !flags['no-format-validate'],
+      releaseMode: isReleaseMode,
+      releaseVerification,
+      extraReviewFiles,
     });
     const gateFailures = [];
     // Fail-closed: when --no-format-validate is NOT passed, the official format validator must have run and
@@ -406,6 +414,9 @@ async function main() {
     for (const f of report.failedArtifacts || []) {
       gateFailures.push(`${f.format}:${f.reason}`);
     }
+    if (report.deliveryPackage && !report.deliveryPackage.fabUploadValidation?.ok) {
+      gateFailures.push(`fab_upload:${report.deliveryPackage.fabUploadValidation.violations.join('; ')}`);
+    }
     console.log(JSON.stringify({
       exportMode: isReleaseMode ? 'FORMAL_RELEASE_SIGNED_OFF' : 'DEBUG_ONLY',
       releaseWarning: isReleaseMode ? null : '普通调试导出，未经正式安全签核 (--release)，禁止直接用于批量/正式发板',
@@ -413,6 +424,9 @@ async function main() {
       projectName: report.projectName,
       eprj3Path: report.eprj3Path,
       outDir: report.outDir,
+      fabUploadDir: report.deliveryPackage?.fabUploadDir || null,
+      reviewPackDir: report.deliveryPackage?.reviewPackDir || null,
+      deliveryManifestPath: report.deliveryPackage?.deliveryManifestPath || null,
       requestedFormats: report.requestedFormats,
       formatValidation: report.formatValidation ? {
         ok: report.formatValidation.ok,

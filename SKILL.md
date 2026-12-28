@@ -2,21 +2,21 @@
 name: powereda-skill
 description: >-
   面向电源硬件工程师的嘉立创 EDA 专业版（官方命令行客户端 lceda-pro / easyeda-pro CLI）
-  AI 辅助设计、专项裕量审查与增量改版（ECO）Skill。支持 Buck、四层双路 Buck Pro、Boost、LDO、
-  单相桥式整流滤波及 80V/30A 工业四层 2oz 半桥驱动等拓扑的自然语言需求对齐、工程参数计算、
-  Buck / Boost / 半桥离线 NGspice 仿真与波形分析、立创商城正规封装器件选型（拒绝 C99 伪编号，超表自动实时检索立创库）、工业参考设计级 .eprj3 原理图生成、
-  电源约束自定义 PCB 布局布线（禁用 EDA 自动布线，强制 0 锐角/0 非45°歪线、正交出焊盘与 90° T 接、
-  TI EVM 级多区覆铜岛、圆角板框、远端凯尔文反馈取样、过压保护、散热与屏蔽过孔阵、真实 BBox 零叠压手焊间隙、
-  原生 device2device DRC 与 --live-ui 桌面端实时可视化）、支持任意第三方 .eprj3 的 18+ 项专项审查
-  （含 PCB-03 零锐角检测与按拓扑动态生成的发板前人工复核清单）及需求变更（改电流/改电压）增量改版闭环。
+  AI 辅助设计、离线仿真、专项裕量审查与增量改版（ECO）Skill。支持 Buck、四层双路 Buck Pro、Boost、LDO、
+  单相桥式整流滤波及 80V/30A 目标规格四层半桥驱动（含 80V/5A 外接采样变体）等拓扑的需求对齐、工程参数计算、
+  自由选芯与动态引脚映射、Buck / Boost / 半桥离线 NGspice 仿真与自动收敛回退、立创商城正规封装选型（拒绝 C99 伪编号）、
+  规范 .eprj3 原理图生成（含极性反接与母线短路预检）、自适应板框/封装碰撞消解与零锐角自定义 PCB 布线（禁用 EDA 自动布线）、
+  18+ 项 .epcb2 专项审查与联动仿真的 5 态安全放行门禁、fab_upload / review_pack 物理分仓制造交付、ECO 增量改版及 pipeline 一键闭环。
   Trigger on: "电源设计", "Buck", "Boost", "LDO", "整流", "半桥", "EG2106",
   "电源审查", "电源改版", "PowerEDA", "电源仿真", "NGspice", "降额检查", "电源PCB", "开关电源".
 ---
 
-# PowerEDA-Skill：电源设计、裕量审查与增量改版 Agent Skill
+# PowerEDA-Skill：电源设计、仿真审查与增量改版 Agent Skill
 
-> `#嘉立创EDA AI生态热身赛` · 版本 `v0.9.0`  
+> `#嘉立创EDA AI生态热身赛` · 版本 `v0.10.0`  
 > **官方 EDA 接入协议来源**：基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，V4.1.70+，推荐 V4.1.120+；零第三方 `.eext` 插件与外部 MCP）。
+
+> **三级验证定位**：本 Skill 输出的 0 DRC / 0 格式错 / 离线仿真通过均属于 **设计验证**，不等同于 **样机验证**（实物打板焊接与满载温升实测）或 **生产验证**（安规认证、保护闭环与完整签核）。回复用户时须如实区分三者边界。
 
 本 Skill 用于指导任意主流大模型 / Agent 宿主（Antigravity、Codex、Claude Code、Cursor、Trae、QoderWork 等）调用 `PowerEDA-Skill` 工具链与嘉立创 EDA 专业版官方 CLI，完成从自然语言电源需求到可打样 `.eprj3` 工程的设计、审查与改版闭环。
 
@@ -25,11 +25,11 @@ description: >-
 ## 强制工程原则（执行前必读）
 
 1. **只用立创商城正规 C 编号与实体封装**：严禁使用 `C99xxxxxxx` 社区伪编号或无封装符号。所有器件须经 `lib/parts/lcsc-selector.js` 校验 `supplierId`、`symbolUuid`、`footprintUuid`；内置精选库精度不足（如非常规输出电压分压误差 `> 1%`）时，自动实时调用 `eda.lib_Device.search` 检索立创商城正规现货器件。
-2. **工业参考设计级正交真连线原理图**：通过 `lib/schematic/wire-router.js` 与 `sch_PrimitiveWire.create` 绘制紧凑正交功率母线、底部公共 GND 母线、局部 `EN` 上拉、标准 T 型节点圆点、浅灰蓝细虚线圆角分区框与左下角 Design Notes 摘要栏；自动标注每颗阻容感/保护器件完整工程耐压与精度参数，并在生成后执行网表完整性校验（严禁出现 `$1N` 孤岛网或引脚意外短路）。
+2. **规范正交真连线原理图与极性/短路自动预检**：通过 `lib/schematic/wire-router.js` 与 `sch_PrimitiveWire.create` 绘制紧凑正交功率母线、底部公共 GND 母线、局部 `EN` 上拉、标准 T 型节点圆点、虚线圆角分区框与 Design Notes 摘要栏；内置 `checkPolarityAndBusShorts` 自动拦截电解电容/TVS 极性反接与同网母线短路，并在生成后执行网表完整性校验。
 3. **禁止调用嘉立创自动布线（`pcb_Document.autoRouting`）与自动布局**：电源 PCB 必须走 `node bin/powereda.js route`（支持 `--headless` 静默复现与 `--live-ui [--preview-3d]` 桌面端实时可视化绘制），显式保证：
 - **原生 `PCB_Drc` 规范化规则写入**：自动创建全不透明（`alpha: 255`）电源与信号网络类，并在嘉立创 EDA 原生规则矩阵中写入分级线宽、安全线距（Power ≥ 12mil、AC ≥ 20mil、SW↔FB ≥ 50mil、板边 ≥ 20mil、**高压半桥 `PowerEDA_Clr_HV` ≥ 23mil（走线↔走线 / 走线↔SMD 焊盘 / SMD↔SMD / TH 焊盘 / 过孔 / 铺铜全部导电格统一 23mil，不做整类 6mil 放宽；同器件引脚 pitch 仅在布线器与 `.epcb2` 解析器的 3mil 局部逃逸带内按封装身份豁免）**）及 **`device2device = 0.508mm (20mil)` 器件实体防叠压 DRC**；高压阈值由 `lib/pcb/rules.js` 的 `getClearancePolicy()` 单一口径驱动，HV/自举低电位差配对由 `isHvClearancePair()` 共享给布线（`grid-router.js`）与 `.epcb2` 统计（`epcb-parser.js`），calc / PCB_Drc / `PCB-02` 审计 / 布线四处一致；
    - **零锐角 / 135° 倒角 / 90° 垂直 T 接确定性布线**：强制启用 `strictNoAcute` 路由、轴向正交进出焊盘、90° 垂直主干 T 接与精确中心 GND 打孔，确保 **`PCB-03` 实测 0 锐角拐点、0 锐角 T 接、0 非 45° 歪斜线头**；
-   - **TI EVM 级紧凑模块化布局 + 圆角板框 + 多区实心覆铜岛**：`R=2.0mm` 圆角板框 + 4 颗对称 M3 安装孔；确保全部相邻器件实体最小间距 `≥ 35mil` 并自动归正水平丝印与工业铭牌；顶层按优先级灌注功率铜皮岛 + 整板 `GND_TOP_POUR`，2 层板底层整板实心 `GND`（整流板交流初级侧强制物理禁铜隔离），4 层板自动生成 `IN1_GND` 完整参考地平面 + `IN2_PWR` 倒角互不重叠电源铜岛；
+   - **自适应封装/板框碰撞消解 + 紧凑模块化布局 + 多区实心覆铜岛**：支持 `spec.boardOutlineMil` 自定义板框缩放、封装包络尺寸推断与迭代碰撞消解；配 `R=2.0mm` 圆角板框 + 4 颗对称 M3 安装孔；顶层按优先级灌注功率铜皮岛 + 整板 `GND_TOP_POUR`，2 层板底层整板实心 `GND`（整流板交流初级侧强制物理禁铜隔离），4 层板自动生成 `IN1_GND` 完整参考地平面 + `IN2_PWR` 倒角互不重叠电源铜岛；
    - **远端凯尔文反馈取样 + 散热与屏蔽过孔阵**：`R2` 反馈采样严格取自最末级输出滤波电容（远离电感 `L1`）；配贴身散热过孔阵、高电流电容双 GND 回流过孔与沿板边均匀 GND 屏蔽缝合过孔（Via Fence）。
 4. **先算再画，画完必审，Fail-Closed 且「ERC/DRC 0 报错 ≠ 可直接打板」**：所有 CLI 命令内置共享规格校验（`validatePowerSpec`）与**机器可执行退出码门槛（未过门禁自动返回退出码 `2`）**；每个工程生成后必须运行 `audit` 解析真实落盘 `.esch2`/`.epcb2`（含 `FMT-01` 悬空铺铜检查、`BOM-01`、`MAG-01`、`CAP-01`、`OVP-01/02`、`UVLO-01`、`LDO-01`、`PCB-01/02/03`、`DFM-01`、`EMI-01/02/03`、`GND-01`、`HB-01~04`、`EDA-01`，**缺失器件额定值一律 fail-closed 判待核验/告警，严禁静默 PASS**），并标注每项指标的数据来源（`实测(.epcb2)` / `实测(EDA DRC)` / `计算推算` / `有条件估算`）与按拓扑动态生成的「发板前人工必核 6 项重点清单」。
 5. **增量改版锁定未受影响约束**：需求变更（如电流 `2A→3A` 或输出电压 `5V→3.3V`）必须调用 `revise`，在原 `.eprj3` 上精准替换受影响器件（自动引脚微桥接、同步刷新原理图参数与标题栏）、联动重布并输出改版前后量化对比。
@@ -94,6 +94,9 @@ description: >-
 | `lineFreqHz` | `rectifier` | 可选 | 交流工频（Hz），默认 `50` | `50` |
 | `regulatedVout` | `rectifier` | ✅ | 后级 LDO 稳压输出（V），如 `5.0` 或 `3.3` | `5.0` |
 | `taMaxC` / `icAbsMaxV` / `thetaJA` | 全部 | 可选 | 最高环境温度（°C）/ 芯片耐压上限（V）/ 热阻（°C/W） | `50` / `28` / `52` |
+| `ic` / `mosfet` / `postLdoIc` | 全部 | 可选 | 自由选芯配置（支持字符串或 `{ supplierId, name, footprint, ratings, pinMap, hasBootstrap, hasEnable }`，严禁 `C99*`） | `{ "supplierId": "C14259", "name": "MP2359DJ-LF-Z", "pinMap": { "SW": "6" } }` |
+| `boardOutlineMil` | 全部 | 可选 | 自定义板框尺寸 `{ width, height }`（mil），触发自适应缩放与封装碰撞消解 | `{ "width": 3200, "height": 1800 }` |
+| `terminalStyle` / `externalSense` | `halfbridge` | 可选 | 半桥端子类型（`"T44001"`）与外接电流采样变体（`true`） | `"T44001"` / `true` |
 
 ### 6 种拓扑最简模板
 
@@ -192,16 +195,26 @@ node bin/powereda.js safety-audit --fixture examples/case7-safety-flawed-boards/
 node bin/powereda.js routing-review --eprj3 <path/to/board.eprj3> --spec <spec.json> --gerber <optional_Gerber.zip> --min-clearance-mil 6 --out out/routing_review.json --md out/routing_review.md
 ```
 
-### 6. 一键导出制造文件（调试导出 vs `--release` 正式安全签核导出）
+### 6. 一键导出制造文件（`fab_upload/` 与 `review_pack/` 物理分仓 + 仿真联动正式签核）
 ```bash
-# 普通工程调试导出（输出 exportMode: "DEBUG_ONLY"，自动校验 ZIP/CSV/STEP 产物完整性与官方 format validate）
+# 普通工程调试导出（输出 exportMode: "DEBUG_ONLY"，自动拆分为 fab_upload/ 与 review_pack/，并拦截 *-design.zip 误当 Gerber）
 node bin/powereda.js export --manifest out/proj/<ProjectName>_manifest.json --out-dir out/proj/manufacturing
 
-# 正式生产发板签核导出（强校验工程版本、.epcb2 & Gerber SHA-256 防篡改、0 CRITICAL / 0 UNKNOWN 与全部 WARNING 签核；可加 --verify-only 离线预检）
-node bin/powereda.js export --manifest out/proj/<ProjectName>_manifest.json --release --safety-report out/proj/safety.json --sign-off out/proj/signoff.json --out-dir out/proj/release_mfg
+# 正式生产发板签核导出（强校验工程版本、.epcb2 & Gerber & Simulation SHA-256 防篡改、0 CRITICAL / 0 UNKNOWN 与全部 WARNING 签核；可加 --verify-only 离线预检）
+node bin/powereda.js export --manifest out/proj/<ProjectName>_manifest.json --release --require-sim --safety-report out/proj/safety.json --sim-report out/proj/sim/simulation.json --sign-off out/proj/signoff.json --out-dir out/proj/release_mfg
 
 # 仅导出指定格式（如 Gerber + BOM + Pick & Place，静默 headless 可直接完成）
 node bin/powereda.js export --eprj3 <path/to/board.eprj3> --formats gerber,bom,pnp --out-dir out/mfg --headless
+```
+> 交付给用户打板时，**只指明 `fab_upload/` 目录下的 Gerber ZIP、BOM 与 PickAndPlace 文件**；`review_pack/` 内的 3D STEP、审查报告、仿真与工程包严禁上传板厂。
+
+### 6.1 统一端到端自动闭环（`pipeline`：设计 → 仿真 → 审查 → 有限次自动整改 → 复验）
+```bash
+# 离线全闭环（无需嘉立创客户端，自动完成计算、自由选芯、极性预检、自适应布局、NGspice WASM 仿真、工程与安全审查、有限次自动整改与复验）
+node bin/powereda.js pipeline --spec <spec.json> --offline --out-dir out/pipeline/demo
+
+# 实机全闭环（驱动本地嘉立创 EDA 生成原理图、自定义布线、仿真、审查，并在触发自动整改时执行增量 ECO 与复验）
+node bin/powereda.js pipeline --spec <spec.json> --live --optimize --out-dir out/pipeline/demo_live
 ```
 
 ### 7. 发板前交叉复核与人工终检（ERC/DRC 0 报错 ≠ 可直接打板）
@@ -237,7 +250,7 @@ node scripts/run-all-cases.js --live
 ```
 - 离线层只输出确定性校验结果（末行标注 `OFFLINE ONLY`），**不得**把它当作实机 EDA / 制造导出结果；
 - 实机层必须在本机装有 `lceda-pro` 时执行，并留存 `out/` 报告摘要与 `docs/verification/v0.7.0-evidence.json`；
-- **多模型厂商验证**状态以 `benchmarks/model-compatibility.md` 为准（当前 `v0.7.0` 尚无厂商实测，不得宣称已验证）。
+- **多模型厂商验证**状态以 `benchmarks/model-compatibility.md` 为准（当前 `v0.10.0` 尚无厂商实测，不得宣称已验证）。
 
 ---
 

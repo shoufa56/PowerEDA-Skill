@@ -9,11 +9,14 @@ const { spawnSync } = require('child_process');
 
 const { calculatePowerDesign } = require('../lib/calc');
 const { resolveCustomPartSpec } = require('../lib/parts/lcsc-selector');
-const { buildSchematicBlueprint } = require('../lib/schematic/topologies');
+const { buildSchematicBlueprint, checkPolarityAndBusShorts, autoFixPolarityOrientation } = require('../lib/schematic/topologies');
+const { buildPowerPlacementPlan, estimateFootprintSizeMil, adaptPlacementPlan } = require('../lib/pcb/placer');
+const { verifyExportedArtifact, packageFabDelivery, validateFabUploadDirectory } = require('../lib/eda/exporter');
 const { evaluateEcoGate } = require('../lib/revise/reviser');
 const { runSafetyReview, verifyReleaseSignOff } = require('../lib/safety');
 const { runCircuitSimulation } = require('../lib/sim');
-const { buildAutoRemediationSpec, runAutopilotPipeline } = require('../lib/pipeline/autopilot');
+const { injectRelaxedConvergenceOptions } = require('../lib/sim/ngspice-runner');
+const { buildAutoRemediationSpec, detectDanglingVias, runAutopilotPipeline } = require('../lib/pipeline/autopilot');
 
 // Minimal ZIP writer for Gerber release-gate tests (stored, zero third-party deps)
 function createMinimalZip(outPath, files) {
@@ -399,6 +402,167 @@ test('P1-2: Unified autopilot pipeline runs offline closed-loop (Design -> Sim -
     );
     assert.equal(rCli.status, 0, `CLI pipeline should exit 0, got ${rCli.status}: ${rCli.stderr}`);
     assert.ok(fs.existsSync(path.join(cliOutDir, 'pipeline_report.json')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+// =========================================================================
+// Adaptability: custom board size, swapped large packages & extra custom refs
+// =========================================================================
+test('Placer adaptability: custom boardOutlineMil, large footprint swaps & added custom parts resolve with 0 collisions', () => {
+  // 1. Dimensional parser from JLCEDA footprint names
+  const indSz = estimateFootprintSizeMil('IND-SMD_L8.0-W8.0');
+  assert.ok(indSz.widthMil >= 330 && indSz.heightMil >= 330);
+  const capThSz = estimateFootprintSizeMil('CAP-TH_BD16.0-P7.50');
+  assert.ok(capThSz.widthMil >= 650);
+
+  // 2. Buck with custom enlarged board, oversized C4/C5 packages, and an added custom component R_COMP
+  const spec = {
+    topology: 'buck',
+    vinMin: 10.5,
+    vinNom: 12,
+    vinMax: 15,
+    vout: 5,
+    iout: 2,
+    boardOutlineMil: { width: 3200, height: 1700 },
+  };
+  const calc = calculatePowerDesign(spec);
+  const bp = buildSchematicBlueprint(calc);
+  const mutatedParts = bp.parts.map((p) => {
+    if (p.ref === 'C4' || p.ref === 'C5') return { ...p, footprint: 'CAP-TH_BD10.0-P5.0' };
+    return p;
+  });
+  mutatedParts.push({ ref: 'R_COMP', role: '自定义补偿电阻', category: 'resistor', footprint: 'R0805', pcbZone: 'feedback' });
+
+  const plan = buildPowerPlacementPlan('buck', calc, mutatedParts);
+  assert.equal(plan.board.width, 3200);
+  assert.equal(plan.board.height, 1700);
+  assert.ok(plan.placements.R_COMP, 'Newly added custom ref R_COMP must be auto-placed');
+  assert.equal(plan.adaptabilitySummary.scaledFromDefault, true);
+  assert.deepEqual(plan.adaptabilitySummary.addedCustomRefs, ['R_COMP']);
+  assert.equal(plan.adaptabilitySummary.remainingCollisions, 0, 'Must resolve all package collisions after swap');
+  assert.ok(plan.adaptabilitySummary.minEstimatedGapMil >= 35, `Expected gap >= 35mil, got ${plan.adaptabilitySummary.minEstimatedGapMil}`);
+});
+
+// =========================================================================
+// Auto-checks & bounded auto-repair: polarity reversal, dangling vias, convergence & remediation
+// =========================================================================
+test('Auto-checks & bounded auto-repair: catches & fixes reversed cap/TVS polarity, detects dangling vias & triggers board/copper remediation', () => {
+  // 1. Reversed electrolytic cap & TVS + same-net short
+  const badBlueprint = {
+    parts: [
+      { ref: 'C1', name: 'EL-CAP', category: 'capacitor', ratings: { type: 'ELECTROLYTIC' } },
+      { ref: 'D4', name: 'SMCJ85A', category: 'tvs', ratings: {} },
+      { ref: 'R9', name: 'RES', category: 'resistor', ratings: {} },
+    ],
+    connections: [
+      ['C1', '+|1', 'PGND', 'GND'],
+      ['C1', '-|2', 'VBUS', 'PWR'],
+      ['D4', 'A|2', 'VBUS', 'PWR'],
+      ['D4', 'K|1', 'PGND', 'GND'],
+      ['R9', '1', 'VBUS', 'PWR'],
+      ['R9', '2', 'VBUS', 'PWR'],
+    ],
+  };
+  const polCheck = checkPolarityAndBusShorts(badBlueprint);
+  assert.equal(polCheck.ok, false);
+  assert.ok(polCheck.issues.some((i) => i.id === 'POL-CAP-01' && i.ref === 'C1'));
+  assert.ok(polCheck.issues.some((i) => i.id === 'POL-TVS-01' && i.ref === 'D4'));
+  assert.ok(polCheck.issues.some((i) => i.id === 'POL-SHORT-01' && i.ref === 'R9' && i.autoFixable === false));
+
+  const fixed = autoFixPolarityOrientation(badBlueprint);
+  assert.equal(fixed.fixed.length, 2, 'Should auto-swap C1 and D4 polarized pins');
+  assert.equal(fixed.remainingIssues.length, 1, 'Non-fixable same-net short on R9 must remain flagged');
+  assert.equal(fixed.remainingIssues[0].id, 'POL-SHORT-01');
+
+  // 2. Dangling via detection after copper pour changes
+  const dv = detectDanglingVias(
+    [
+      { x: 500, y: 500, net: 'GND', outerDiaMil: 24 },   // inside pour -> OK
+      { x: 1800, y: 1200, net: 'VBUS', outerDiaMil: 24 }, // isolated -> DANGLING
+    ],
+    [{ net: 'VBUS', x1: 100, y1: 100, x2: 300, y2: 100, widthMil: 40 }],
+    [{ net: 'GND', x0: 400, y0: 400, x1: 800, y1: 800 }]
+  );
+  assert.equal(dv.count, 1);
+  assert.equal(dv.dangling[0].reason, 'ISOLATED_VIA_NO_TRACK_OR_POUR');
+
+  // 3. Convergence fallback options injection
+  const relaxed = injectRelaxedConvergenceOptions('* test\nR1 1 0 1k\n.end\n');
+  assert.match(relaxed, /\.options method=gear/);
+
+  // 4. HV clearance squeeze & DFM collision auto-remediation
+  const rem = buildAutoRemediationSpec({
+    spec: { topology: 'buck', vinNom: 12, vout: 5, iout: 2, copperOz: 1 },
+    calc: { topology: 'buck' },
+    auditReport: {
+      findings: [
+        { id: 'PCB-02', status: 'CRITICAL', title: '高压间距不足' },
+        { id: 'DFM-01', status: 'CRITICAL', title: '器件实体碰撞' },
+      ],
+    },
+  });
+  assert.equal(rem.changed, true);
+  assert.equal(rem.nextSpec.copperOz, 2);
+  assert.ok(rem.nextSpec.boardOutlineMil.width > 2680);
+});
+
+// =========================================================================
+// Segregated fab delivery (`fab_upload/` vs `review_pack/`) & anti-confusion guards
+// =========================================================================
+test('Manufacturing delivery segregation: isolates fab_upload/ from review_pack/ and blocks *-design.zip disguised as Gerber', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'powereda-fab-delivery-'));
+  try {
+    const gerberZip = path.join(tmpDir, 'Demo_Gerber.zip');
+    createMinimalZip(gerberZip, buildMinimalGerberFiles());
+    const bomCsv = path.join(tmpDir, 'Demo_BOM.csv');
+    fs.writeFileSync(bomCsv, 'Designator,Value\nR1,10k\n');
+    const pnpCsv = path.join(tmpDir, 'Demo_PickAndPlace.csv');
+    fs.writeFileSync(pnpCsv, 'Designator,Mid X,Mid Y\nR1,10mm,10mm\n');
+    const stepFile = path.join(tmpDir, 'Demo_3D.step');
+    fs.writeFileSync(stepFile, 'ISO-10303-21;\nHEADER;\nEND-ISO-10303-21;\n');
+    const safetyJson = path.join(tmpDir, 'safety.json');
+    fs.writeFileSync(safetyJson, '{"ok":true}\n');
+
+    const pkg = packageFabDelivery({
+      outDir: path.join(tmpDir, 'mfg'),
+      projectName: 'Demo',
+      artifacts: {
+        gerber: { filePath: gerberZip, valid: true, passed: true },
+        bom: { filePath: bomCsv, valid: true, passed: true },
+        pnp: { filePath: pnpCsv, valid: true, passed: true },
+        step: { filePath: stepFile, valid: true, passed: true },
+      },
+      extraReviewFiles: [safetyJson],
+      releaseMode: true,
+      releaseVerification: { ok: true },
+    });
+
+    assert.equal(pkg.fabUploadValidation.ok, true);
+    assert.equal(pkg.fabFiles.length, 3, 'fab_upload must hold only Gerber, BOM, and PnP');
+    assert.equal(pkg.reviewFiles.length, 2, 'review_pack must hold STEP and safety.json');
+    assert.ok(fs.existsSync(path.join(pkg.fabUploadDir, 'Demo_Gerber.zip')));
+    assert.ok(!fs.existsSync(path.join(pkg.fabUploadDir, 'Demo_3D.step')));
+    assert.ok(fs.existsSync(path.join(pkg.reviewPackDir, 'Demo_3D.step')));
+    assert.ok(fs.existsSync(path.join(pkg.reviewPackDir, 'safety.json')));
+
+    // Disguised project archive (*-design.zip containing .eprj3/.epcb2) MUST fail Gerber verification!
+    const fakeGerberZip = path.join(tmpDir, 'Demo-design.zip');
+    createMinimalZip(fakeGerberZip, {
+      'Demo.eprj3': '{}',
+      'pcb/board.epcb2': '["DOCTYPE","PCB","1.0"]\n',
+      'sch/main.esch2': '["DOCTYPE","SCH","1.0"]\n',
+    });
+    const fakeCheck = verifyExportedArtifact(fakeGerberZip, 'gerber');
+    assert.equal(fakeCheck.valid, false, 'Project archive disguised as Gerber MUST be rejected');
+    assert.ok(fakeCheck.errors.some((e) => /EDA project files/i.test(e)));
+
+    // Contaminating fab_upload/ with a *-design.zip or .step MUST fail validateFabUploadDirectory
+    fs.copyFileSync(fakeGerberZip, path.join(pkg.fabUploadDir, 'Demo-design.zip'));
+    const badDirCheck = validateFabUploadDirectory(pkg.fabUploadDir);
+    assert.equal(badDirCheck.ok, false);
+    assert.ok(badDirCheck.violations.some((v) => v.includes('PROJECT_ARCHIVE_IN_FAB_UPLOAD')));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

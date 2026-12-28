@@ -1,7 +1,7 @@
 {
   "name": "powereda-skill",
-  "version": "0.9.0",
-  "description": "PowerEDA：面向电源工程师的嘉立创EDA AI四层板设计、裕量审查与增量改版 Skill",
+  "version": "0.10.0",
+  "description": "PowerEDA：面向电源工程师的嘉立创EDA AI电源设计、离线仿真、裕量审查与增量改版 Skill",
   "license": "MIT",
   "bin": {
     "powereda": "./bin/powereda.js"
