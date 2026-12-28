@@ -1,91 +1,62 @@
-# INSTALL_FOR_AI — AI Agent 自动配置与验收手册
+# 将 PowerEDA-Skill 安装到 Agent
 
-本文件专门面向 **Antigravity / Codex / Claude Code / Cursor / Trae / QoderWork** 等 AI Agent。
-当用户说「去 GitHub 找 `shoufa56/PowerEDA-Skill`，按照说明帮我配好环境和 Skill」时，请严格按以下确定性步骤执行，目标是**零第三方插件、零卡死、一次跑通并输出可核验结果**。
+[返回首页](README.md) · [Skill 入口](SKILL.md) · [R7B 实录与复现](docs/r7b.md)
 
----
+本指南适用于能读取文件、运行本地命令的 Agent。安装后先运行离线示例。只有用户要求实机生成时，才新建嘉立创工程。
 
-## Step 0：识别当前宿主目录与本机环境（非阻塞）
+## 1. 确认环境与仓库
 
-1. **确定当前 AI 客户端的 Skill 落盘根目录**（优先复用已有目录，切勿覆盖无关配置）：
-   - **Antigravity / Gemini**：`~/.gemini/config/skills/`
-   - **Codex**：`~/.codex/skills/` 或 `~/.agents/skills/`
-   - **Claude Code**：`~/.claude/skills/`
-   - **Cursor / Trae / 其他**：使用当前宿主实际扫描的 skills 目录；若不确定，安装到当前正在读取的目录并在验收表写明绝对路径。
-2. **检查 Node.js 版本**：
-   - 运行 `node -v`，确认 **Node.js `>= 18.0.0`**。
-   - 本项目 **零第三方 npm 依赖**，**不需要运行 `npm install`**。
-   - 电路仿真直接使用完整仓库内的 `vendor/ngspice/`。保留该目录的原始字节和许可文件，无需额外安装 NGspice 或 EDA 扩展。仅做仿真时可以跳过 EDA 环境检测。
-3. **探测本机是否已安装嘉立创 EDA 专业版**（非阻塞，未安装时不要中止流程）：
-   - Windows 常见路径：`D:\lceda-pro\lceda-pro.exe`、`C:\Program Files\JLCEDA-Pro\lceda-pro.exe` 或已加入 `PATH` 的 `lceda-pro` / `easyeda-pro`。
-   - 推荐版本：**嘉立创 EDA 专业版 `v4.1.120+`**（实测 `4.1.128`，官方原生内置 CLI，**无需导入任何 `.eext` 浏览器插件或配置第三方 MCP**）。
+执行 `node -v` 和 `npm -v`，确认 Node.js 至少为 18。已有完整仓库时复用该目录并保留本地改动。没有仓库时执行以下命令。
 
----
+```bash
+git clone https://github.com/shoufa56/PowerEDA-Skill.git
+cd PowerEDA-Skill
+```
 
-## Step 1：拉取仓库并安装本地 Skill
+将仓库根目录的绝对路径记为 `<REPO_DIR>`。运行 `node bin/powereda.js --version`，确认入口可用。项目没有第三方 npm 依赖，无需执行 `npm install`。保留完整的 `vendor/ngspice/` 和许可文件。
 
-1. **获取源码仓库**（如当前工作区已存在 `PowerEDA-Skill` 则直接复用并记录绝对路径 `<REPO_DIR>`；否则克隆到用户常用工程目录，例如 `~/PowerEDA-Skill` 或当前工作区下 `PowerEDA-Skill`）：
-   ```bash
-   git clone https://github.com/shoufa56/PowerEDA-Skill.git
-   ```
-2. **安装 `powereda-skill` 到宿主 Skill 目录**：
-   - 创建目录 `<SKILLS_ROOT>/powereda-skill/`；
-   - 将 `<REPO_DIR>/SKILL.md` 复制写入到 `<SKILLS_ROOT>/powereda-skill/SKILL.md`；
-   - 若 `<REPO_DIR>` 与 `<SKILLS_ROOT>/powereda-skill/` 不同，建议在 `<SKILLS_ROOT>/powereda-skill/REPO_PATH.txt` 中记录 `<REPO_DIR>` 的绝对路径，方便后续任意对话直接运行 `node "<REPO_DIR>/bin/powereda.js" ...`。
-3. **校验文件完整性**：确认 `<SKILLS_ROOT>/powereda-skill/SKILL.md` 非空且 YAML Frontmatter 包含 `name: powereda-skill`。
+## 2. 注册 Skill
 
----
+先检查当前宿主实际扫描的 Skill 目录，优先复用已有的 `powereda-skill` 安装。以下仅为常见位置。
 
-## Step 2：运行离线引擎自检（无需打开 EDA）
+| 宿主 | 可检查的目录 |
+|---|---|
+| Codex | `~/.codex/skills/` 或 `~/.agents/skills/` |
+| Antigravity / Gemini | `~/.gemini/config/skills/` |
+| 其他宿主 | 查看工作区的 Skill 配置或加载列表 |
 
-在 `<REPO_DIR>` 中执行：
+1. 在宿主使用的目录下创建 `powereda-skill/`，将仓库的 `SKILL.md` 放入其中。遇到已有的本地定制内容，先比较差异，保留用户修改。
+2. 如果安装目录和仓库分开，在安装目录的 `REPO_PATH.txt` 中保存仓库绝对路径。后续从仓库根目录执行命令，避免把输出写入宿主配置目录。
+3. 核对文件头包含 `name: powereda-skill`。检查宿主是否已加载。无法确认时，明确报告“入口已复制，宿主加载待确认”。未配置 Skill 加载器的客户端仍可直接读取仓库中的 `SKILL.md`。
+
+## 3. 验证离线功能
 
 ```bash
 npm test
 node scripts/run-all-cases.js
+node bin/powereda.js simulate --spec examples/case2-boost-5v-12v-0.5a/spec.json --sweep --out-dir out/sim/boost_judge
 ```
 
-验收标准：
-- `npm test` 全部 150 项单元测试 `PASS`（覆盖电源计算、立创选型、零锐角路由、原生 DRC、`.epcb2` 解析、ECO 增量改版、Gerber 完整性校验与 18+ 项专项审查）；
-- `npm test` 包含 NGspice 46 WASM 实际求解测试；`scripts/run-all-cases.js` 末尾应显示 `ALL 13 VERIFICATION STEPS PASSED`。
+- 当前版本预期 150 项单测通过、13 步离线检查通过。后者包含单测，不要将两个数字相加。
+- 打开 `out/sim/boost_judge/boost_nom_full.html`，检查波形是否生成。在 `simulation.json` 中确认四个工况均为 `EXECUTED`，逐项报告告警。该示例的规格模式预期为 `SIM_WARNING`，原因见[仿真说明](docs/simulation.md)。
+- 若命令失败，记录失败步骤、退出码与首条有效错误。不要用 `--allow-fail` 把失败包装成验收通过。
 
----
+## 4. 检测嘉立创桌面端
 
-## Step 3：校验嘉立创 EDA 专业版官方 CLI 连通性
-
-在 `<REPO_DIR>` 中执行：
+仅做离线仿真时可以跳过。要使用实机功能，推荐安装嘉立创 EDA 专业版 4.1.120 或更高版本。在仓库根目录运行以下命令。
 
 ```bash
 node bin/powereda.js detect
 ```
 
-- **若成功返回 `executable`、`version` 与 `mode`（如 `HALF_OFFLINE` / `ONLINE`）**：说明官方 CLI 已完全就绪，**无需任何人工点击或插件配置**，可直接进入实机生成原理图与 4 层 PCB！
-- **若提示未找到 `lceda-pro` 可执行文件**：保留已安装好的 Skill 与已通过的离线计算/审查引擎，将状态标记为「离线引擎就绪，待安装嘉立创 EDA 专业版 v4.1.120+ 后启用实机出图」，并在验收表中提示官方下载地址，**不要反复重试导致失败退出**。
+记录可执行文件、版本和运行模式。若检测不到官方 CLI，保留离线环境并说明哪些功能暂时不可用。检测成功仅说明 CLI 可访问，实际生成、布线和制造导出需要单独验证。
 
----
+## 5. 交付验收结果
 
-## Step 4：输出统一验收报告（必须清晰给到用户）
+向用户报告仓库与 Skill 路径、宿主加载状态、Node.js 版本、测试通过数、波形路径、仿真警告，以及是否检测到桌面客户端。不要把离线测试记录为实机或实物验证。
 
-全部步骤完成后，用以下简洁结构向用户汇报：
+用户可以继续发出这样的请求。
 
-1. **安装与校验状态总表**：
-   - `powereda-skill`（Skill 文件路径与校验状态）
-   - `PowerEDA-Skill` 源码路径（`<REPO_DIR>`）
-   - Node.js 版本与 `npm test` / `run-all-cases.js` 离线验收结果
-   - 嘉立创 EDA 官方 CLI（`lceda-pro` 版本、运行模式、是否已可直接实机出图）
-2. **用户是否需要手动操作**：
-   - 若本机已安装嘉立创 EDA 专业版 → 明确告知 **「零手动步骤，已完全就绪」**；
-   - 若尚未安装 → 提示安装嘉立创 EDA 专业版（v4.1.120+）后重跑 `node bin/powereda.js detect`。
-3. **立刻可用的 3 条示范启动句**：
-   - **从自然语言设计一块电源板**（自动做 ≤1 轮轻量规格对齐 + 出计算书 + 原理图 + 零锐角 PCB + 审查）：
-     ```text
-     用 PowerEDA-Skill 帮我设计一块 24V 转 5V/2.5A 带防反接和 3.3V 辅助供电的四层双路电源板
-     ```
-   - **独立审查你现有的 `.eprj3` 电源工程**：
-     ```text
-     用 PowerEDA-Skill 帮我审查这个电源板工程：<粘贴你的 .eprj3 路径>，输入 12V 输出 5V/2A
-     ```
-   - **对已有工程做需求变更增量改版（ECO）**：
-     ```text
-     用 PowerEDA-Skill 把现有 Buck 工程的输出电流从 2A 升级到 3A，锁定未受影响器件并输出改版前后对比
-     ```
+> 请读取 R7B 的外接采样规格，先给出计算书和风险清单。需要生成时，使用独立工程名，保留已有工程。
+
+> 将这块 12 V 转 5 V 的 Buck 从 2 A 改为 3 A。先列出要更换的器件、预计保留的器件和需要复查的网络。

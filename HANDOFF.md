@@ -13,6 +13,12 @@
 
 ---
 
+## 当前演示与复现
+
+- [R7B 视频与复现说明](docs/r7b.md)记录了 80 V / 5 A 外接采样半桥。随原工程 Gerber 审查得到 5 项 CRITICAL、13 项 UNKNOWN，结论为 BLOCKED。下文 R6 为历史版本，请勿混用计数。
+- [仿真说明](docs/simulation.md)区分了规格模式、选件模式和桌面 CSV 复核。新版网表直接导出电感支路电流尚待实机复测。
+- [三厂商基线](benchmarks/model-compatibility.md)为 148 项单测。当前离线测试为 150 项，尚未重新做三厂商全量复测。
+
 ## 一、已闭环的历史 P0 / P1 问题
 
 | 编号 | 历史问题 | 修复内容与落点 |
@@ -49,7 +55,7 @@
   - 标称满载纹波由 `448.53 mVpp` 收敛至 **`24.71 mVpp`**（选件模式 `SIM_PASS`，与解析理论 `ΔV_C(15.4 mV) + ΔV_ESR(7.3 mV) ≈ 22.7 mVpp` 高度一致；规格模式 `DCR=80 mΩ` 为 `24.64 mVpp`）；选件模式 4 角点扫频全带宽纹波 `21.93–25.35 mVpp`（`min_full` 呈正常开环稳压偏低 `SIM_WARNING`）；
   - 负向失效边界验证：保持 `120 mVpp` 标准不变，高 ESR（`100 mΩ` → `417.57 mVpp`）与欠容输出电容（`1.5 µF` → `170.85 mVpp`）仍严格触发 `SIM_FAIL` / `SIM-RIP-01`；Buck 2A / 3A 选件模式仿真结果零回归（`3.91 / 5.77 mVpp`）。
 - 嘉立创桌面扩展实机交叉复核（2026-12-28，JLCEDA Pro V4.1.128 + 官方 `NGspice 仿真 v1.11.2`）：
-  - 在桌面端扩展导入 `boost_nominal_lceda.cir` 独立求解并导出 CSV（`6,196` 采样点），与 PowerEDA 内置 NGspice 46 WASM 逐点比对完全一致（`maxDt = 0`、`maxDvout = 0`、`maxDsw = 0`：`Vout = 11.63247 V`、纹波 `24.64 mVpp`、`Vsw_peak = 12.0286 V`、由 `R_DCR` 换算电感峰值 `1.46285 A`）；
+  - 在桌面端扩展导入 `boost_nominal_lceda.cir` 独立求解并导出 CSV（`6,196` 采样点），与 PowerEDA 内置 NGspice 46 WASM 的时间、输出电压和开关节点电压逐点一致（`maxDt = 0`、`maxDvout = 0`、`maxDsw = 0`：`Vout = 11.63247 V`、纹波 `24.64 mVpp`、`Vsw_peak = 12.02859 V`、由 `R_DCR` 换算电感峰值 `1.46285 A`）；
   - 同时发现原 `lcedaDeck` 未写入 `.save <signals>` 导致桌面扩展默认只导出节点电压而缺失 `i(L1)`（`l1#branch`）使 `--compare-csv` 报 `LCEDA_CSV_MISSING_OR_DUPLICATE_SIGNAL`，已在 `lib/sim/netlist-generator.js` 的 `compileDeck` 中补齐 `.save ${signals.join(' ')}`。
 
 ### 4. 【赛事证据 P1】多模型厂商 v0.10.2 统一基准实测

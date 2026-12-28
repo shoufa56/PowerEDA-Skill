@@ -37,6 +37,23 @@ node bin/powereda.js simulate --manifest out/case1_eco/PowerEDA-Buck-Case1_ECO_m
 - Buck 和 Boost 按清单中的 U1 标称频率求解，与计算书不一致时告警。输入主电容取 C1，按最高输入电压估算有效值。输出主电容取 Buck 的 C4、C5 或 Boost 的 C3、C4，按目标输出电压估算有效值。ESR 由估算的单颗值按并联数量折算。清单缺少必要参数时停止，避免静默使用默认元件。
 - 半桥按 RS 分流电阻并联值、Q1/Q2 导通电阻及耐压、R2/R3 栅极电阻、C1/C2 母线电容和 R7/C8 吸收网络建模。负载为 200 µH 串联电阻，驱动使用固定死区。
 
+## 复现首页的 Boost 工况
+
+在仓库根目录执行以下命令，浏览器打开输出目录中的 `boost_nom_full.html`。
+
+```bash
+node bin/powereda.js simulate --spec examples/case2-boost-5v-12v-0.5a/spec.json --sweep --out-dir out/sim/boost_judge
+```
+
+| 输入与负载 | 输出均值 | 纹波 | 规格模式结论 |
+|---|---:|---:|---|
+| 标称输入、满载 | 11.63247 V | 24.64 mVpp | 稳压偏差警告 |
+| 最低输入、满载 | 11.51068 V | 25.36 mVpp | 稳压偏差警告 |
+| 最高输入、满载 | 11.72452 V | 23.76 mVpp | 通过 |
+| 标称输入、半载 | 11.91323 V | 21.71 mVpp | 通过 |
+
+以上为 v0.10.2 内置 WASM 的一次运行记录。四个工况均完成求解，纹波都低于 120 mVpp。前两项的输出均值仍有偏差，因此总结果为 `SIM_WARNING`。使用实际选件清单时，电感直流电阻从估算的 80 mΩ 变为 72 mΩ，标称满载纹波为 24.71 mVpp。2 nH 的封装电感是工程估计值。
+
 ## 在嘉立创中复核
 
 命令行默认用随仓库提供的 [NGspice 46 WASM 构建](../vendor/ngspice/README.md) 在独立 Node.js 进程中求解。每个工况都校验引擎文件。仿真无需调用 EDA 桌面扩展。
@@ -48,6 +65,12 @@ node bin/powereda.js simulate --spec examples/case1-buck-12v-5v-2a/spec_eco_3a.j
 ```
 
 仅对单一标称工况比较。支持共享时间轴的宽表，例如 `Time (s)`、`v(vout) (V)`、`v(sw) (V)`、`i(L1) (A)` 和 `v(vin_bus) (V)`。兼容 `l1#branch (A)`。按列名和单位匹配，请保留 `simulation.json` 的 `signals` 中全部信号。长表、压缩包、改名的探针和缺列的 CSV 不支持。`comparison.delta` 是导入指标减本次求解指标。CSV 本身无法证明使用了相同网表。
+
+### 已复核的范围
+
+Boost 规格模式下，嘉立创桌面扩展 v1.11.2 导出的 6,196 个采样点与内置求解结果的时间、输出电压和开关节点电压逐点一致。原 CSV 仅含节点电压，电感电流由 DCR 两端压差除以 0.08 Ω 换算。该原始文件直接导入会报告缺列。
+
+新版网表已在 `.tran` 前插入 `.save`。再次验证时，请使用新网表重新求解，检查导出的 CSV 是否包含电感支路电流，再运行比较命令。上述历史记录未验证新网表的电流列直接导出。
 
 已有本机原生 NGspice 时，可以显式指定 `--engine native`，或传入 `--ngspice-bin <路径>`。仅在原生模式下检索 `NGSPICE_BIN` 和系统路径。指定引擎不可用时保留未完成状态。
 
