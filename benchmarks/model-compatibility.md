@@ -18,7 +18,7 @@
   node bin/powereda.js pipeline --spec examples/case1-buck-12v-5v-2a/spec.json --offline --out-dir out/pipeline/bench
   node scripts/run-all-cases.js --live   # 实机 EDA 全流程（Case1+ECO / 2 / 3 / 5 / 6 + export 物理分仓 + --format-validate）
   ```
-- **统一通过判定标准**（`v0.7.0` 口径，相对 `v0.5.0` 的更新已加粗）：
+- **统一通过判定标准**（v0.10.2）
   1. 全部自动化单元测试通过（`npm test`，覆盖计算、立创选型、自定义布线、`.esch2`/`.epcb2` 解析、ECO 规划、焊盘级间距与 18 项专项审查；**含半桥 HV 间距 20.5 / 22 / 23 mil 边界断言**）；
   2. **离线门禁**：`node scripts/run-all-cases.js` 全绿（6 个样例 calc 结构校验 + Case 4 隐患板 ≥ 6 `CRITICAL` + HV 口径一致性 + 半桥离线布线自检 `SW↔Q2.3 ≥ 23mil`）；
   3. **案例 1（12V→5V/2A Buck + ECO 改版 3A）**：原理图 0 错 0 重叠 0 越界；TI EVM 6 区覆铜自定义布线 0 飞线 0 DRC 0 锐角 0 叠压；`audit --format-validate` 全 `PASS`（`FMT-01/02` 0 错误）；ECO 原位替换、改版后 0 `CRITICAL` 且 `FMT-01/02` 实机复验全绿（`PowerEDA-C1-202612230828_ECO`，`0 ERROR / 0 REF_DANGLING`）；
@@ -34,37 +34,42 @@
 |---|---|---|
 | `modelVendor` / `modelName` / `modelVersion` | 模型厂商、名称、版本 | `Google` / `Gemini` / `…` |
 | `agentHost` | Agent 宿主（Antigravity / Codex CLI / Claude Code …） | `Google Antigravity` |
-| `testDate` / `version` | 测试日期与作品版本 | `2026-12-22` / `v0.7.0` |
+| `testDate` / `version` | 测试日期与作品版本 | `2026-12-28` / `v0.10.2` |
 | `command` | 实际执行的统一命令 | `node scripts/run-all-cases.js --live` |
-| `exitCode` / `unitTests` | 退出码、单测通过数 | `0` / `53/53` |
+| `exitCode` / `unitTests` | 退出码、单测通过数 | `0` / `148/148` |
 | `cases` | 各案例结果（飞线/DRC/锐角/叠压/format/audit verdict） | 见下表 |
 | `logDigest` | 日志与 `out/` 产物 sha256（摘要即可，不提交 `out/` 大目录） | `sha256:…` |
 
 ---
 
-## 已实测通过厂商记录
+## v0.10.2 三厂商实测结果
 
-| 序号 | 模型厂商 | 模型名称与版本 | Agent 宿主 | 测试日期 | 作品版本 | 测试样例通过情况 | 备注 |
-|---|---|---|---|---|---|---|---|
-| 1 | Google | Gemini（通过 Google Antigravity） | Google Antigravity | 2026-12-21 | `v0.5.0`（历史记录，**待按 `v0.10.2` 复测**） | 案例 1+ECO / 案例 2 / 案例 3 / 案例 4 全部实测通过 | 全程调用嘉立创官方 `lceda-pro` CLI，禁用自动布线，经本机桌面端真图复核。**该记录为 `v0.5.0` 旧基线，按赛事「同一作品版本」要求需在 `v0.10.2` 上重跑并更新日期/结果** |
+2026-12-28，三组均使用提交 8b1194c75c7cfbbeb3615fd44b580888dd252633、Node.js 22.22.0 和同一版 EDA 客户端。四条命令退出码均为 0。[查看分组结果与原始文件 SHA-256](v0.10.2-runs.json)。摘要中的时间为 UTC，文件路径相对于各测试副本的 out 目录。
 
-> 说明：上表是旧版 `v0.5.0` 的历史实测记录，**未在 `v0.10.2` 上复测前不得宣称 `v0.10.2` 已完成某厂商验证**。本轮（`v0.10.2`）尚未新增多模型厂商实测，下表状态如实标注为「待验证」。
+| 厂商 | 模型及推理档位 | 宿主 | 实机时段（北京时间） | 单测 | 离线 | 实机 |
+|---|---|---|---|---:|---:|---:|
+| Google | Gemini Neon（中） | Google Antigravity | 15:11:31–15:18:35 | 148/148 | 13/13 | 34/34 |
+| DeepSeek | DeepSeek-V4.1-Flash 1214（测试者提供）（高） | DeepSeek Harness | 15:25:17–15:32:11 | 148/148 | 13/13 | 34/34 |
+| OpenAI | GPT-6.3 Astra（中） | Codex | 15:41:12–15:48:18 | 148/148 | 13/13 | 34/34 |
 
----
+### 型号依据与人工介入
 
-## 待验证厂商（提交前按同一命令补测并回填，未测不得标记通过）
+三份原报告未写模型名，按各自测试目录匹配宿主会话。宿主版本取自本机安装信息。
 
-> 架构天然解耦模型与执行引擎（`SKILL.md` 声明完整 `spec.json` Schema 与标准流程 + `AGENTS.md` 工程铁律 + 零依赖 Node.js 确定性引擎），换用其他模型亦可保持同等工程精度。后续按同一测试命令依次补测并留存完整日志与产物摘要：
+- Google Antigravity 2.42.0.0 的 17 条生成记录均为 gemini-4-neon，显示为 Gemini Neon (Medium)。报告记录无人工介入。
+- DeepSeek Harness 0.3.0.0 会话使用 deepseek-flash，宿主模型列表映射为 DeepSeek-V4.1-Flash。高档由测试者说明，1214 为测试者提供的后缀，宿主未单独显示该版本号。人工介入情况未注明。
+- Codex 会话记录为 gpt-6.3-astra，推理档位 medium，宿主版本未记录。CLI 探测超时后调整执行权限，用 --help 确认可用。
 
-- [ ] **OpenAI**：Codex CLI / GPT-5 / o3 — 状态：待验证
-- [ ] **Anthropic**：Claude Sonnet / Opus（Claude Code / Antigravity）— 状态：待验证
-- [ ] **DeepSeek**：DeepSeek-V3 / DeepSeek-R1（低成本模型验证）— 状态：待验证
-- [ ] **阿里云**：通义千问 Qwen-Max / Qwen-Coder（低成本模型验证）— 状态：待验证
-- [ ] **智谱 AI**：GLM-4 / GLM-4-Plus — 状态：待验证
-- [ ] **Moonshot**：Kimi K2 — 状态：待验证
-- [ ] **Google（`v0.10.2` 复测）**：Gemini via Antigravity — 状态：待验证（旧记录为 `v0.5.0`）
+### 三组共同结果与待复核项
 
----
+- Buck 从 2 A 改为 3 A，改版前后及 0.5 A Boost 的 PCB 报告均为零飞线、零 DRC。隐患板均检出 9 项 CRITICAL、3 项 WARNING、2 项 PASS。半桥 PCB-02、FMT-02 均通过。
+- 离线 Buck 流水线均返回 PIPELINE_CONDITIONAL_HOLD，安全审查为 BLOCKED，16 项 UNKNOWN。命令执行成功不能作为生产放行依据。
+- Buck 改版前后，计算结果列出 1 颗输出电容，实际设计的 C4、C5 各为 22 µF。三组均复现，需核对计算数量与实际装配数量的含义。
+- 本轮验证覆盖统一命令的执行与结果复现，未单独评价模型自主设计能力。
+
+## 后续验证
+
+Anthropic、阿里云、智谱 AI、Moonshot 尚未完成本轮验证。Google Gemini 在 2026-12-21 通过 Antigravity 执行的 v0.5.0 案例 1（含 ECO）至案例 4 仅作历史记录。
 
 ## 版本与状态对照
 
@@ -74,4 +79,4 @@
 | 离线门禁与 GitHub CI（Node 18/20/22） | ✅ 已通过（`npm test` 全量单测 + 13/13 离线步骤） | `.github/workflows/ci.yml` + `scripts/run-all-cases.js` |
 | 全量实机 EDA 验证（`run-all-cases.js --live`） | ✅ `v0.10.2` 本机 34/34 步全绿（含 4 层 Gerber 内容+PTH 镀通孔校验与 `fab_upload / review_pack` 分仓） | `out/verify/run-all-cases-report.json` |
 | 实物样机打板与温升实测 | ⏳ 待开展（当前仅完成设计验证级） | `README.md` 三级验证分级表 / `HANDOFF.md` |
-| 多模型厂商 `v0.10.2` 复测 | ⏳ 待验证 | 本文件，尚无 `v0.10.2` 实测记录 |
+| 多模型厂商 `v0.10.2` 复测 | 三家回归通过 | [分组摘要](v0.10.2-runs.json) |

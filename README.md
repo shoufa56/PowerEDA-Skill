@@ -126,7 +126,7 @@ node bin/powereda.js pipeline --spec examples/case1-buck-12v-5v-2a/spec.json --l
 | 4 | 电源约束零锐角自定义 PCB 布局布线 | **禁用 `autoRouting`**；写入原生 `PCB_Drc`（含 `device2device=20mil`）+ 真实 BBox 手焊级零叠压布局 + 零锐角 135°/90° 自定义布线 + 2/4 层铜皮岛与 M3 孔 | ✅ 已完成 | 半桥 REV4、Buck 4L Pro 及基础案例全部实测 `ratlinesTotal=0`、`drcCount=0`、`PCB-03` **0 锐角/0 怪角**、**0 叠压** |
 | 5 | 电源专项裕量与焊盘级间距/DFM/防锐角/格式/EMI/散热审查 + 制造文件导出 | Fail-Closed 直读 `.epcb2` 实测铜皮、悬空铺铜（`FMT-01`）、官方 `format validate`（`FMT-02`）、走线角度（`PCB-03`）、焊盘级电压分级间距（`PCB-02`）与实体 BBox；支持一键导出 Gerber/BOM/PnP/3D STEP 与产物核验 | ✅ 已完成 | 隐患板拦截 **9 项 `CRITICAL`**；`node scripts/run-all-cases.js --live` **34/34 全通过**（全部 6 套工程 `FMT-01/02` 零错误零 `REF_DANGLING`、Case 5/6 制造导出 4 格式全通过、半桥磁盘 `.epcb2` `PCB-02 = 26.9mil PASS`） |
 | 6 | 增量改版与量化 ECO 复验 | 锁定未受影响器件，原位替换受影响器件（含跨封装引脚微桥接）并联动更新 PCB 线宽与热过孔，输出前后量化对比 | ✅ 已完成 | 案例 1 `2A→3A` ECO：锁定 12 器件、替换 3 器件、线宽 40→60mil、`CRITICAL` 从 **2 → 0**、0 飞线 0 DRC 0 叠压 |
-| 7 | 可复现案例、一键 AI 安装与多模型验证 | 提供 `INSTALL_FOR_AI.md`、一键复现脚本、桌面端真图自检脚本与多模型验证记录 | 🟡 部分完成（多模型待验证） | 已附 6 个可复现工程案例、`INSTALL_FOR_AI.md`、`scripts/desktop-capture.js` 与 `benchmarks/model-compatibility.md`（**`v0.7.0` 统一基准，尚无 `v0.7.0` 多模型实测，状态如实标注「待验证」**）；离线门禁证据见 `docs/verification/v0.7.0-evidence.json` |
+| 7 | 可复现案例、一键 AI 安装与多模型验证 | 统一版本与样例 | Google、DeepSeek、OpenAI 三组回归通过 | 6 个案例、`INSTALL_FOR_AI.md`、`scripts/desktop-capture.js` 与 [v0.10.2 实测记录及限制](benchmarks/model-compatibility.md) |
 
 ---
 
@@ -295,7 +295,7 @@ PowerEDA-Skill/
 ├── docs/previews/                     # 嘉立创桌面端实测原理图与 2/4 层 PCB 对比图集
 ├── docs/routing-review/               # 真实 80V/30A 半桥 REV4B 阶段二只读布线质量基线报告（JSON + Markdown）
 ├── examples/                          # 6 个完整可复现测试案例及 ECO 变更规格
-├── benchmarks/model-compatibility.md  # 多模型厂商横向实测记录（v0.7.0 统一基准，已实测/待验证逐项标注）
+├── benchmarks/model-compatibility.md  # 多模型厂商横向实测记录（v0.10.2 统一基准，已实测/待验证逐项标注）
 ├── docs/verification/                 # 受版本控制的本轮验证证据摘要（v0.7.0-evidence.json，不含 out/ 大目录）
 ├── vendor/ngspice/                    # 固定版本的 WASM 引擎、校验值和上游许可
 └── test/                              # 离线回归和 NGspice 求解测试

@@ -1,0 +1,292 @@
+{
+  "baseline": "8b1194c75c7cfbbeb3615fd44b580888dd252633",
+  "version": "0.10.2",
+  "attribution": "Model and host matched by workspace session metadata. DeepSeek 1214 suffix supplied by tester, not independently verified.",
+  "runs": [
+    {
+      "group": "Google",
+      "model": "Gemini Neon",
+      "host": "Google Antigravity",
+      "testsPassed": 148,
+      "stages": {
+        "offline": {
+          "startedAt": "2026-12-28T07:10:25.132Z",
+          "finishedAt": "2026-12-28T07:11:21.135Z",
+          "results": {
+            "total": 13,
+            "passed": 13,
+            "failed": 0,
+            "commands": 8,
+            "checks": 5
+          },
+          "checks": [
+            "6 calc artifacts validated",
+            "9 CRITICAL / 3 WARNING / 2 PASS",
+            "calc=23 / track=23 / smdPad=23 / smd2smd=23 / via=23 / 20.5=WARN 22=WARN 23=PASS / missingHV=WARN; BOOT_A HV; bootstrap classifier aligned",
+            "SW↔Q2.3=29.3mil (was 20.5), 0 HV track/via/pad pair violations < 23mil (strict, crossings=0), 0 acute, 211 segs / 90 vias",
+            "1 evidence file(s) valid"
+          ]
+        },
+        "live": {
+          "startedAt": "2026-12-28T07:11:31.954Z",
+          "finishedAt": "2026-12-28T07:18:35.059Z",
+          "results": {
+            "total": 34,
+            "passed": 34,
+            "failed": 0,
+            "commands": 28,
+            "checks": 6
+          },
+          "checks": [
+            "6 calc artifacts validated",
+            "9 CRITICAL / 3 WARNING / 2 PASS",
+            "calc=23 / track=23 / smdPad=23 / smd2smd=23 / via=23 / 20.5=WARN 22=WARN 23=PASS / missingHV=WARN; BOOT_A HV; bootstrap classifier aligned",
+            "SW↔Q2.3=29.3mil (was 20.5), 0 HV track/via/pad pair violations < 23mil (strict, crossings=0), 0 acute, 211 segs / 90 vias",
+            "1 evidence file(s) valid",
+            "DRC=0 ratlines=0 acute=0, PCB-02 PASS, FMT-02 PASS (format checked && ERROR=0)"
+          ]
+        }
+      },
+      "pipeline": "PIPELINE_CONDITIONAL_HOLD",
+      "cases": {
+        "c1": {
+          "ioutA": 2,
+          "drc": 0,
+          "ratlines": 0
+        },
+        "c1_eco": {
+          "ioutA": 3,
+          "drc": 0,
+          "ratlines": 0
+        },
+        "c2": {
+          "ioutA": 0.5,
+          "drc": 0,
+          "ratlines": 0
+        }
+      },
+      "sha256": {
+        "evidence/npm-test.exitcode": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+        "evidence/npm-test.log": "bc11d65d75c3eb1d2ad90ddc34cb805f7e66adfc8eae63636d428b8b8acd06f7",
+        "evidence/pipeline-offline.exitcode": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+        "evidence/pipeline-offline.log": "35051a227d7ccda204f218fb09faf22d2b139008a9c6b1f5e5c4b10535e61133",
+        "evidence/result.json": "64f15961f950a90b8186726dc812d3ed96e6e077d35282db01e5fa9ba8087cdf",
+        "evidence/result.md": "7ecd97b329a96763afb00c9d527a45065b737772e750686892adaa4c6e7105d8",
+        "evidence/run-all-cases-live.exitcode": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+        "evidence/run-all-cases-live.log": "552d61a26652b8ada5d72473207fca3318b7a2ca225dcdb8bced1592e04886fe",
+        "evidence/run-all-cases-offline.exitcode": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+        "evidence/run-all-cases-offline.log": "a4f5fcbaa0b5f6b3b33db14cd190998855adae251da9d327bcca9ae8df675744",
+        "evidence/offline.json": "4a2522ccadc000bf77acb68707cff836fd3290476cab7071fe3aef80cada9fc2",
+        "evidence/live.json": "e28d6b628c6ec28993d95ad7814d9bb365749ea336c902defe87c98777d9ed74",
+        "verify/c1/PowerEDA-C1-202612280711_pcb_report.json": "12b4efe7b3cc75bd5972c6a431e6fb5f46de5c10799df1710b092577aea1ecb1",
+        "verify/c1/PowerEDA-C1-202612280711_manifest.json": "58f45d5049e43bf1f2d893fff69ffab968acd798a925ce34cef4f31a46b83add",
+        "verify/c1_eco/PowerEDA-C1-202612280711_pcb_report.json": "5df97ab75cde3964db8b75113ba1a5759eb5e84efa37c1e878865b6dc8dfa9a9",
+        "verify/c1_eco/PowerEDA-C1-202612280711_ECO_manifest.json": "ea07c0bb6e6519a0db1cc4a31938d9d7773bc7dd4d6eaf89b1fca1f8d0eca8aa",
+        "verify/c2/PowerEDA-C2-202612280711_pcb_report.json": "0eb208791d5f271ccb8ddeb0283a1fb433c886ff1db57ec6674e8b49a4dd6af4",
+        "verify/c2/PowerEDA-C2-202612280711_manifest.json": "a3100a864c3c7d074e7264c45147de9b727f9084f94043324049e6df8e23fefc",
+        "pipeline/bench/pipeline_report.json": "fb504b17836e1b63dd3aa7307d5af0cddf07f404df2900273ecfd8df49a84cdc"
+      },
+      "modelId": "gemini-4-neon",
+      "reasoningEffort": "medium",
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "group": "DeepSeek",
+      "model": "DeepSeek-V4.1-Flash",
+      "host": "DeepSeek Harness",
+      "testsPassed": 148,
+      "stages": {
+        "offline": {
+          "startedAt": "2026-12-28T07:24:22.923Z",
+          "finishedAt": "2026-12-28T07:25:04.332Z",
+          "results": {
+            "total": 13,
+            "passed": 13,
+            "failed": 0,
+            "commands": 8,
+            "checks": 5
+          },
+          "checks": [
+            "6 calc artifacts validated",
+            "9 CRITICAL / 3 WARNING / 2 PASS",
+            "calc=23 / track=23 / smdPad=23 / smd2smd=23 / via=23 / 20.5=WARN 22=WARN 23=PASS / missingHV=WARN; BOOT_A HV; bootstrap classifier aligned",
+            "SW↔Q2.3=29.3mil (was 20.5), 0 HV track/via/pad pair violations < 23mil (strict, crossings=0), 0 acute, 211 segs / 90 vias",
+            "1 evidence file(s) valid"
+          ]
+        },
+        "live": {
+          "startedAt": "2026-12-28T07:25:17.469Z",
+          "finishedAt": "2026-12-28T07:32:11.790Z",
+          "results": {
+            "total": 34,
+            "passed": 34,
+            "failed": 0,
+            "commands": 28,
+            "checks": 6
+          },
+          "checks": [
+            "6 calc artifacts validated",
+            "9 CRITICAL / 3 WARNING / 2 PASS",
+            "calc=23 / track=23 / smdPad=23 / smd2smd=23 / via=23 / 20.5=WARN 22=WARN 23=PASS / missingHV=WARN; BOOT_A HV; bootstrap classifier aligned",
+            "SW↔Q2.3=29.3mil (was 20.5), 0 HV track/via/pad pair violations < 23mil (strict, crossings=0), 0 acute, 211 segs / 90 vias",
+            "1 evidence file(s) valid",
+            "DRC=0 ratlines=0 acute=0, PCB-02 PASS, FMT-02 PASS (format checked && ERROR=0)"
+          ]
+        }
+      },
+      "pipeline": "PIPELINE_CONDITIONAL_HOLD",
+      "cases": {
+        "c1": {
+          "ioutA": 2,
+          "drc": 0,
+          "ratlines": 0
+        },
+        "c1_eco": {
+          "ioutA": 3,
+          "drc": 0,
+          "ratlines": 0
+        },
+        "c2": {
+          "ioutA": 0.5,
+          "drc": 0,
+          "ratlines": 0
+        }
+      },
+      "sha256": {
+        "evidence/01-npm-test.exit.txt": "9f754444eb18275804023f6e3a3e46220ddd1e4d9ee104a6d89f0fb6bbddc6b7",
+        "evidence/01-npm-test.log": "d0d490669249e99c62bda66249c9fac636e880d54131791bd6938271df5f204e",
+        "evidence/02-run-all-cases-offline.exit.txt": "9f754444eb18275804023f6e3a3e46220ddd1e4d9ee104a6d89f0fb6bbddc6b7",
+        "evidence/02-run-all-cases-offline.log": "d31429b3e542c96e9ed9a443d79e63baecc1358b40137ddb7fcfb1b2f550c707",
+        "evidence/03-pipeline-buck-offline.exit.txt": "9f754444eb18275804023f6e3a3e46220ddd1e4d9ee104a6d89f0fb6bbddc6b7",
+        "evidence/03-pipeline-buck-offline.log": "355303c8e82ba3b9c3e59f2478ed4700d364a6e17b235ace3fd78e3d13b5b0c8",
+        "evidence/04-run-all-cases-live.exit.txt": "9f754444eb18275804023f6e3a3e46220ddd1e4d9ee104a6d89f0fb6bbddc6b7",
+        "evidence/04-run-all-cases-live.log": "ebf1d24eaba8b857484eb76f0049b23957555541e9197c45d9e4f170bee4bd77",
+        "evidence/result.json": "0b1cf3a84795b4948c1f92a8572b696c72f9b7feb819863c5e143f5ea3c0b33a",
+        "evidence/result.md": "046ddde42cd5f3baa8fa6e06c4c7c5559d77ef2c223c913ed708ce84f0b970fe",
+        "evidence/offline.json": "03e86fba22c3aaaac99c0ad05554f306e09e9e150d4aed7dae124b7a34708dc1",
+        "evidence/live.json": "37ee40a515f273e1cae221e4f2a4a50adc45e6887812a2058385bb0866bace5b",
+        "verify/c1/PowerEDA-C1-202612280725_pcb_report.json": "68416ba989570309fcfdc3013596cd604ed95c0772d9bd26e31238575b1a1daa",
+        "verify/c1/PowerEDA-C1-202612280725_manifest.json": "41100a5a37b9c30035253a30c03ff4239eaa0739d79f7aa551f7d4f15f425cf5",
+        "verify/c1_eco/PowerEDA-C1-202612280725_pcb_report.json": "75d923f8286949b5fcfaa89c42f9ff31ac807e9bddbe8e3376f0bbc9fee42984",
+        "verify/c1_eco/PowerEDA-C1-202612280725_ECO_manifest.json": "6cfc0ae069c7a2a79998d83535499c3f023b0e82cecef4405dc32f82716a0b35",
+        "verify/c2/PowerEDA-C2-202612280725_pcb_report.json": "30f5191ff671c89771605a4b02dc523822114ba9e28476b14b64731c095c36d0",
+        "verify/c2/PowerEDA-C2-202612280725_manifest.json": "f87f3b541552963e81edfe2fa1825c1f7a454346963b03e82e23fb8d97c0bd43",
+        "pipeline/bench/pipeline_report.json": "3052d8515d2e1a9e613eecbe4937d603af4291989a0c2029f76ad4327745d71a"
+      },
+      "modelId": "deepseek-flash",
+      "reasoningEffort": "high",
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "testerReportedSuffix": "1214"
+    },
+    {
+      "group": "OpenAI",
+      "model": "GPT-6.3 Astra",
+      "host": "Codex",
+      "testsPassed": 148,
+      "stages": {
+        "offline": {
+          "startedAt": "2026-12-28T07:39:57.499Z",
+          "finishedAt": "2026-12-28T07:40:50.510Z",
+          "results": {
+            "total": 13,
+            "passed": 13,
+            "failed": 0,
+            "commands": 8,
+            "checks": 5
+          },
+          "checks": [
+            "6 calc artifacts validated",
+            "9 CRITICAL / 3 WARNING / 2 PASS",
+            "calc=23 / track=23 / smdPad=23 / smd2smd=23 / via=23 / 20.5=WARN 22=WARN 23=PASS / missingHV=WARN; BOOT_A HV; bootstrap classifier aligned",
+            "SW↔Q2.3=29.3mil (was 20.5), 0 HV track/via/pad pair violations < 23mil (strict, crossings=0), 0 acute, 211 segs / 90 vias",
+            "1 evidence file(s) valid"
+          ]
+        },
+        "live": {
+          "startedAt": "2026-12-28T07:41:12.926Z",
+          "finishedAt": "2026-12-28T07:48:18.832Z",
+          "results": {
+            "total": 34,
+            "passed": 34,
+            "failed": 0,
+            "commands": 28,
+            "checks": 6
+          },
+          "checks": [
+            "6 calc artifacts validated",
+            "9 CRITICAL / 3 WARNING / 2 PASS",
+            "calc=23 / track=23 / smdPad=23 / smd2smd=23 / via=23 / 20.5=WARN 22=WARN 23=PASS / missingHV=WARN; BOOT_A HV; bootstrap classifier aligned",
+            "SW↔Q2.3=29.3mil (was 20.5), 0 HV track/via/pad pair violations < 23mil (strict, crossings=0), 0 acute, 211 segs / 90 vias",
+            "1 evidence file(s) valid",
+            "DRC=0 ratlines=0 acute=0, PCB-02 PASS, FMT-02 PASS (format checked && ERROR=0)"
+          ]
+        }
+      },
+      "pipeline": "PIPELINE_CONDITIONAL_HOLD",
+      "cases": {
+        "c1": {
+          "ioutA": 2,
+          "drc": 0,
+          "ratlines": 0
+        },
+        "c1_eco": {
+          "ioutA": 3,
+          "drc": 0,
+          "ratlines": 0
+        },
+        "c2": {
+          "ioutA": 0.5,
+          "drc": 0,
+          "ratlines": 0
+        }
+      },
+      "sha256": {
+        "evidence/boost.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+        "evidence/boost.log": "30df63b835884accd36e5554338178f6670cd6b61a28985184c80e57892fbd86",
+        "evidence/buck3A.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+        "evidence/buck3A.log": "45e6b28cf3fc781f8b3aa707a84bf0b235334ba381033a0001d115cde178412e",
+        "evidence/live.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+        "evidence/live.log": "6521648c35956a73f98f10ca45fe2fe29c4e1f57255f1646f1c773c4eb7d142c",
+        "evidence/offline.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+        "evidence/offline.log": "bd3b0e8a8aa8cbbd2c6a5eab67ceb8aca78fc9e11b7716a4c9528227382244ca",
+        "evidence/pipeline.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+        "evidence/pipeline.log": "ff3fa261589df70840d93e82a0bbd069cb25dd377f96d48328985dee42d2b070",
+        "evidence/result.json": "6cb71aad84f4540d4c17f4ebb2d6969d83ebdb833901a658c88f3d8395ef3ab9",
+        "evidence/result.md": "87f4aa38d3c8e1112699b8fd50a72dcd5698c03c92d40d43a409550f0aaa35ec",
+        "evidence/test.exit": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+        "evidence/test.log": "4255492e5f99da0fedd30b58bc5fadefcaaf49dde98993641798635ac1763d93",
+        "evidence/offline.json": "64403e4f23144e8b9605f237090839a8723947b4d44568d687181cf57b902736",
+        "evidence/live.json": "3a086a10018d4f6147d284a5ffa8cbdbaf35ee870ed4328ca3b5a111b6c5f2c2",
+        "verify/c1/PowerEDA-C1-202612280741_pcb_report.json": "877349ae3be7e4bb196082a89265713bb413c43ba2b2e2b96f249eb03e1da099",
+        "verify/c1/PowerEDA-C1-202612280741_manifest.json": "4506f237b8fbedb602e0fd20a019408d72215094ee42673c1939a0b70b1d963b",
+        "verify/c1_eco/PowerEDA-C1-202612280741_pcb_report.json": "65a4370f9d2ce636f2823b261d9b963e16ab1d2396d3da15520ecdb0b44d1c0d",
+        "verify/c1_eco/PowerEDA-C1-202612280741_ECO_manifest.json": "8f7d89f9f2fa89b8f05043bafba927d610c3504ebaeec1872c70748a00673d17",
+        "verify/c2/PowerEDA-C2-202612280741_pcb_report.json": "d27809b011f6a6a8027af63ede69e4d85e2b17453e6193f64b6f0e2c17baac40",
+        "verify/c2/PowerEDA-C2-202612280741_manifest.json": "bf362ed6b0c9f0bdb53dc7cb3684fec8a54c9736fcb1c4190625ff0030d79622",
+        "pipeline/bench/pipeline_report.json": "25814c032bc6a56a7c78889f442b13a0d8f67d2881982987a0d584dad65909f4"
+      },
+      "modelId": "gpt-6.3-astra",
+      "reasoningEffort": "medium",
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "environment": {
+    "node": "22.22.0",
+    "eda": "4.1.128.eafc08c8"
+  }
+}

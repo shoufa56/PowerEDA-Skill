@@ -44,5 +44,5 @@
 - `Boost V14` 开环仿真仍输出 `SIM_FAIL`（开关瞬间全带宽峰峰值约 448 mVpp > 120 mVpp 上限），需进一步排查二极管恢复/采样尖峰与实际电容 ESL/ESR 建模差异。
 - 尚未完成在嘉立创桌面端 NGspice 扩展中独立导入 `*_lceda.cir`、导出 CSV 并用 `simulate --compare-csv` 做双引擎交叉比对的实机记录。
 
-### 4. 【赛事证据 P1】多模型厂商 `v0.10.0` 统一基准实测
-- [benchmarks/model-compatibility.md](benchmarks/model-compatibility.md) 已将基准更新至 `v0.10.0`；历史仅有 `v0.5.0` Gemini 实测和 `v0.7.0` 全量实机记录。提交赛事前需按同一组样例在 `v0.10.0` 上补跑并留存多模型日志与摘要。
+### 4. 【赛事证据 P1】多模型厂商 v0.10.2 统一基准实测
+- [三组实测记录](benchmarks/model-compatibility.md)及[日志摘要](benchmarks/v0.10.2-runs.json)已整理。Google、DeepSeek、OpenAI 均通过 148 项单测、13 步离线与 34 步实机回归。DeepSeek 的 1214 后缀由测试者提供。后续核对 Buck 输出电容数量差异，离线流水线仍为 HOLD。Anthropic 待测。
