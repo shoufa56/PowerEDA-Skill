@@ -707,9 +707,60 @@ test('v0.10.1 regressions: external-sense bottomPours stay inside custom board, 
     });
     const pcb04 = auditRep.findings.find((f) => f.id === 'PCB-04');
     assert.ok(pcb04, 'Main-flow auditPowerDesign must report PCB-04 for dangling/ambiguous vias on disk .epcb2');
-    assert.equal(pcb04.severity, 'WARNING');
-    assert.match(pcb04.measured, /悬空过孔=2/);
+    assert.equal(pcb04.severity, 'CRITICAL', 'Confirmed disconnected dangling vias MUST be elevated to CRITICAL');
+    assert.match(pcb04.measured, /已确认悬空\(CRITICAL\)=2/);
     assert.match(pcb04.measured, /UNKNOWN\)=1/);
+
+    // 5b. Boundary-only (0.15mil UNKNOWN, 0 confirmed dangling) -> PCB-04 stays WARNING (distinct from CRITICAL)
+    const epcbUnknownOnly = path.join(projDir, 'pcb', 'board.epcb2');
+    fs.writeFileSync(epcbUnknownOnly, [
+      '{"type":"DOCHEAD","ticket":1,"id":"DOCHEAD"}||{"docType":"PCB","uuid":"p1"}|',
+      '{"type":"LINE","ticket":2,"id":"l1"}||{"layerId":1,"netName":"VOUT","startX":0,"startY":0,"endX":400,"endY":0,"width":20}|',
+      '{"type":"VIA","ticket":3,"id":"v1"}||{"netName":"VOUT","centerX":150,"centerY":22.15,"viaDiameter":24,"holeDiameter":12}|',
+    ].join('\n') + '\n');
+    const auditUnknownOnly = auditPowerDesign({
+      spec: { topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 2, fswKHz: 400 },
+      eprj3Path: eprjPath,
+    });
+    const pcb04Warn = auditUnknownOnly.findings.find((f) => f.id === 'PCB-04');
+    assert.ok(pcb04Warn);
+    assert.equal(pcb04Warn.severity, 'WARNING', 'Boundary-only ambiguous via MUST be WARNING/UNKNOWN, not CRITICAL');
+    assert.match(pcb04Warn.measured, /已确认悬空\(CRITICAL\)=0/);
+    assert.match(pcb04Warn.measured, /UNKNOWN\)=1/);
+
+    // 6. PTH drill completeness: NPTH-only archive (4 mounting holes, all PTH deleted) MUST fail!
+    const baseFilesNoDrl = { ...buildMinimalGerberFiles() };
+    delete baseFilesNoDrl['Drill_PTH_Through.DRL'];
+    const npthOnlyZip = path.join(tmpDir, 'npth_only_Gerber.zip');
+    createMinimalZip(npthOnlyZip, {
+      ...baseFilesNoDrl,
+      'Drill_NPTH_Through.DRL': 'M48\nMETRIC,TZ\nT1C3.200\n%\nT1\nX005000Y005000\nX063000Y005000\nX005000Y029000\nX063000Y029000\nM30\n',
+    });
+    const npthRes = verifyExportedArtifact(npthOnlyZip, 'gerber', { expectedLayers: 2 });
+    assert.equal(npthRes.valid, false, 'Gerber ZIP with only NPTH mounting holes (missing PTH drill) MUST fail');
+    assert.ok(npthRes.errors.some((e) => /missing plated through-hole drill/i.test(e)));
+
+    // 7. Split PTH files with overlapping via coordinates MUST deduplicate (never double-count to cheat expectedMinPthCount!)
+    const dupPthZip = path.join(tmpDir, 'dup_pth_Gerber.zip');
+    createMinimalZip(dupPthZip, {
+      ...baseFilesNoDrl,
+      'Drill_PTH_Through.DRL': 'M48\nMETRIC,TZ\nT1C0.300\n%\nT1\nX015000Y015000\nM30\n',
+      'Drill_PTH_Through_Via.DRL': 'M48\nMETRIC,TZ\nT1C0.300\n%\nT1\nX015000Y015000\nM30\n',
+    });
+    // Both files have the same single hole (15mm, 15mm) -> deduplicated uniquePthCount = 1, so expectedMinPthCount=2 MUST fail!
+    const dupCheckFail = verifyExportedArtifact(dupPthZip, 'gerber', { expectedLayers: 2, expectedMinPthCount: 2 });
+    assert.equal(dupCheckFail.valid, false, 'Overlapping split PTH files must be deduplicated and fail when uniquePth < expected');
+    assert.ok(dupCheckFail.errors.some((e) => /unique plated hole count \(1\) < PCB expected PTH vias\+pads \(2\)/i.test(e)));
+    const dupCheckPass = verifyExportedArtifact(dupPthZip, 'gerber', { expectedLayers: 2, expectedMinPthCount: 1 });
+    assert.equal(dupCheckPass.valid, true);
+
+    // 8. Combined single drill file (compatible with non-split Gerber exporters)
+    const combinedZip = path.join(tmpDir, 'combined_drill_Gerber.zip');
+    createMinimalZip(combinedZip, {
+      ...baseFilesNoDrl,
+      'board_drill.DRL': 'M48\nMETRIC,TZ\nT1C0.300\n%\nT1\nX010000Y010000\nX020000Y010000\nX030000Y010000\nM30\n',
+    });
+    assert.equal(verifyExportedArtifact(combinedZip, 'gerber', { expectedLayers: 2, expectedMinPthCount: 3 }).valid, true);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
