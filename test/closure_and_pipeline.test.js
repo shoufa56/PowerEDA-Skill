@@ -10,8 +10,11 @@ const { spawnSync } = require('child_process');
 const { calculatePowerDesign } = require('../lib/calc');
 const { resolveCustomPartSpec } = require('../lib/parts/lcsc-selector');
 const { buildSchematicBlueprint, checkPolarityAndBusShorts, autoFixPolarityOrientation } = require('../lib/schematic/topologies');
+const { verifyMatchedPinPolarity } = require('../lib/schematic/builder');
 const { buildPowerPlacementPlan, estimateFootprintSizeMil, adaptPlacementPlan } = require('../lib/pcb/placer');
 const { verifyExportedArtifact, packageFabDelivery, validateFabUploadDirectory } = require('../lib/eda/exporter');
+const { analyzeEpcb2Geometry } = require('../lib/audit/epcb-parser');
+const { auditPowerDesign } = require('../lib/audit/auditor');
 const { evaluateEcoGate } = require('../lib/revise/reviser');
 const { runSafetyReview, verifyReleaseSignOff } = require('../lib/safety');
 const { runCircuitSimulation } = require('../lib/sim');
@@ -476,36 +479,171 @@ test('Auto-checks & bounded auto-repair: catches & fixes reversed cap/TVS polari
   assert.equal(fixed.remainingIssues.length, 1, 'Non-fixable same-net short on R9 must remain flagged');
   assert.equal(fixed.remainingIssues[0].id, 'POL-SHORT-01');
 
-  // 2. Dangling via detection after copper pour changes
+  // 2. Exact-geometry dangling via detection: diagonal track AABB corner MUST NOT false-connect!
   const dv = detectDanglingVias(
     [
       { x: 500, y: 500, net: 'GND', outerDiaMil: 24 },   // inside pour -> OK
-      { x: 1800, y: 1200, net: 'VBUS', outerDiaMil: 24 }, // isolated -> DANGLING
+      { x: 200, y: 200, net: 'VBUS', outerDiaMil: 24 },  // truly on diagonal (0,0)->(400,400) -> OK
+      { x: 380, y: 20, net: 'VBUS', outerDiaMil: 24 },   // inside diagonal AABB but ~254mil off track -> DANGLING!
     ],
-    [{ net: 'VBUS', x1: 100, y1: 100, x2: 300, y2: 100, widthMil: 40 }],
+    [{ net: 'VBUS', x1: 0, y1: 0, x2: 400, y2: 400, widthMil: 20 }],
     [{ net: 'GND', x0: 400, y0: 400, x1: 800, y1: 800 }]
   );
-  assert.equal(dv.count, 1);
-  assert.equal(dv.dangling[0].reason, 'ISOLATED_VIA_NO_TRACK_OR_POUR');
+  assert.equal(dv.count, 1, 'Via at diagonal track AABB corner must be flagged as dangling');
+  assert.equal(dv.dangling[0].x, 380);
+  assert.equal(dv.dangling[0].y, 20);
 
   // 3. Convergence fallback options injection
   const relaxed = injectRelaxedConvergenceOptions('* test\nR1 1 0 1k\n.end\n');
   assert.match(relaxed, /\.options method=gear/);
 
-  // 4. HV clearance squeeze & DFM collision auto-remediation
-  const rem = buildAutoRemediationSpec({
+  // 4. Real `auditPowerDesign` finding schema uses `severity` (NOT `status`) -> MUST trigger auto-remediation!
+  const flawedFx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'examples', 'case4-flawed-board-audit', 'flawed_buck.json'), 'utf8'));
+  const realAudit = auditPowerDesign(flawedFx);
+  assert.ok(realAudit.findings.some((f) => f.severity === 'CRITICAL' && !f.status), 'Real auditor emits severity, not status');
+  const remFromRealAudit = buildAutoRemediationSpec({
     spec: { topology: 'buck', vinNom: 12, vout: 5, iout: 2, copperOz: 1 },
     calc: { topology: 'buck' },
+    auditReport: realAudit,
+  });
+  assert.equal(remFromRealAudit.changed, true, 'Auto-remediation must react to real auditor severity:CRITICAL');
+  assert.equal(remFromRealAudit.nextSpec.copperOz, 2);
+
+  // 5. Explicit `severity: CRITICAL` for PCB-02 / DFM-01 triggers board expansion, strictly capped by maxBoardSizeMm (100mm = 3937mil)
+  const remCapped = buildAutoRemediationSpec({
+    spec: {
+      topology: 'halfbridge', vbusNom: 80, iout: 5, fswKHz: 25, copperOz: 2,
+      boardOutlineMil: { width: 3860, height: 3540 },
+      maxBoardSizeMm: { width: 100, height: 100 },
+    },
+    calc: { topology: 'halfbridge' },
     auditReport: {
-      findings: [
-        { id: 'PCB-02', status: 'CRITICAL', title: '高压间距不足' },
-        { id: 'DFM-01', status: 'CRITICAL', title: '器件实体碰撞' },
-      ],
+      findings: [{ id: 'PCB-02', severity: 'CRITICAL', title: '高压间距不足' }],
     },
   });
-  assert.equal(rem.changed, true);
-  assert.equal(rem.nextSpec.copperOz, 2);
-  assert.ok(rem.nextSpec.boardOutlineMil.width > 2680);
+  assert.equal(remCapped.changed, true);
+  assert.ok(remCapped.nextSpec.boardOutlineMil.width <= 3937, `Width must respect 100mm (3937mil) cap, got ${remCapped.nextSpec.boardOutlineMil.width}`);
+  assert.ok(remCapped.nextSpec.boardOutlineMil.height <= 3937, `Height must respect 100mm (3937mil) cap, got ${remCapped.nextSpec.boardOutlineMil.height}`);
+
+  // When already at 100mm cap, MUST NOT expand beyond cap
+  const remAtCap = buildAutoRemediationSpec({
+    spec: {
+      topology: 'halfbridge', vbusNom: 80, iout: 5, fswKHz: 25, copperOz: 2,
+      boardOutlineMil: { width: 3937, height: 3937 },
+      maxBoardSizeMm: 100,
+    },
+    calc: { topology: 'halfbridge' },
+    auditReport: {
+      findings: [{ id: 'DFM-01', severity: 'CRITICAL', title: '器件实体碰撞' }],
+    },
+  });
+  assert.equal(remAtCap.changed, false);
+  assert.ok(remAtCap.blockedActions.some((b) => b.rule === 'AUTO-BOARD-01'));
+});
+
+// =========================================================================
+// v0.10.1 Real-data regressions: bottomPours scaling, strict Gerber, live symbol polarity, main-flow PCB-04
+// =========================================================================
+test('v0.10.1 regressions: external-sense bottomPours stay inside custom board, README.txt+epcb2 fails Gerber, live symbol polarity & main-flow PCB-04 dangling via', () => {
+  // 1. External-sense half-bridge with custom board 3600x3400mil -> ALL pours (top, inner, bottom) & via fence stay within [0..W, 0..H]
+  const extSpec = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'examples', 'case6-halfbridge-80v-30a-eg2106', 'spec-external.json'), 'utf8')
+  );
+  extSpec.boardOutlineMil = { width: 3600, height: 3400 };
+  const extCalc = calculatePowerDesign(extSpec);
+  const extPlan = buildPowerPlacementPlan('halfbridge', extCalc, buildSchematicBlueprint(extCalc).parts);
+  assert.equal(extPlan.board.width, 3600);
+  assert.equal(extPlan.board.height, 3400);
+  for (const layerName of ['topPours', 'innerPours', 'bottomPours']) {
+    for (const p of extPlan[layerName] || []) {
+      assert.ok(p.x0 >= 0 && p.x1 <= 3600, `${layerName}.${p.label} X=[${p.x0},${p.x1}] exceeded 3600mil`);
+      assert.ok(p.y0 >= 0 && p.y1 <= 3400, `${layerName}.${p.label} Y=[${p.y0},${p.y1}] exceeded 3400mil`);
+    }
+  }
+  assert.ok((extPlan.bottomPours || []).length > 0, 'Half-bridge must have bottomPours verified');
+  assert.ok(extPlan.perimeterViaFence.splitNetAtX <= 3600);
+
+  // 2. Live symbol pin polarity check catches swapped symbol pin names
+  const livePol = verifyMatchedPinPolarity(
+    {
+      parts: [
+        { ref: 'C1', category: 'capacitor', ratings: { type: 'ELECTROLYTIC' } },
+        { ref: 'D4', category: 'tvs', ratings: {} },
+      ],
+    },
+    [
+      { ref: 'C1', net: 'PGND', kind: 'GND', pin: { pinName: '+', pinNumber: '1' } },
+      { ref: 'C1', net: 'VBUS', kind: 'PWR', pin: { pinName: '-', pinNumber: '2' } },
+      { ref: 'D4', net: 'VBUS', kind: 'PWR', pin: { pinName: 'A', pinNumber: '2' } },
+      { ref: 'D4', net: 'PGND', kind: 'GND', pin: { pinName: 'K', pinNumber: '1' } },
+    ]
+  );
+  assert.equal(livePol.ok, false);
+  assert.ok(livePol.issues.some((i) => i.id === 'LIVE-POL-CAP-01'));
+  assert.ok(livePol.issues.some((i) => i.id === 'LIVE-POL-TVS-01'));
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'powereda-v0101-reg-'));
+  try {
+    // 3. Exact reproduced bug: check.zip containing ONLY board.epcb2 + README.txt MUST fail Gerber validation!
+    const badCheckZip = path.join(tmpDir, 'check.zip');
+    createMinimalZip(badCheckZip, {
+      'board.epcb2': '["DOCTYPE","PCB","1.0"]\n',
+      'README.txt': 'This is NOT a Gerber drill file!\n',
+    });
+    const badRes = verifyExportedArtifact(badCheckZip, 'gerber');
+    assert.equal(badRes.valid, false, 'check.zip with board.epcb2 + README.txt MUST fail Gerber validation');
+    assert.ok(badRes.errors.some((e) => /EDA project source files/i.test(e)));
+    assert.ok(badRes.errors.some((e) => /missing mandatory manufacturing layer/i.test(e)));
+
+    // 4. 4-layer Gerber check requires G1 & G2 inner copper layers
+    const twoLayerZip = path.join(tmpDir, 'two_layer_Gerber.zip');
+    createMinimalZip(twoLayerZip, buildMinimalGerberFiles());
+    assert.equal(verifyExportedArtifact(twoLayerZip, 'gerber', { expectedLayers: 2 }).valid, true);
+    const missingInner = verifyExportedArtifact(twoLayerZip, 'gerber', { expectedLayers: 4 });
+    assert.equal(missingInner.valid, false, '4-layer board Gerber missing G1/G2 must fail');
+    assert.ok(missingInner.errors.some((e) => /G1.*G2/.test(e)));
+
+    const fourLayerZip = path.join(tmpDir, 'four_layer_Gerber.zip');
+    createMinimalZip(fourLayerZip, {
+      ...buildMinimalGerberFiles(),
+      'Gerber_InnerLayer1.G1': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
+      'Gerber_InnerLayer2.G2': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
+    });
+    assert.equal(verifyExportedArtifact(fourLayerZip, 'gerber', { expectedLayers: 4 }).valid, true);
+
+    // 5. Real .eprj3/.epcb2 main-flow dangling via detection -> surfaces as PCB-04 in auditPowerDesign
+    const projDir = path.join(tmpDir, 'DanglingViaBoard');
+    fs.mkdirSync(path.join(projDir, 'pcb'), { recursive: true });
+    const eprjPath = path.join(projDir, 'DanglingViaBoard.eprj3');
+    const epcbPath = path.join(projDir, 'pcb', 'board.epcb2');
+    fs.writeFileSync(eprjPath, '{}');
+    const epcbLines = [
+      '{"type":"DOCHEAD","ticket":1,"id":"DOCHEAD"}||{"docType":"PCB","uuid":"p1"}|',
+      '{"type":"LINE","ticket":2,"id":"l1"}||{"layerId":1,"netName":"VOUT","startX":0,"startY":0,"endX":400,"endY":400,"lineWidth":20}|',
+      // Via 1 truly sits on the diagonal track at (200, 200) -> connected
+      '{"type":"VIA","ticket":3,"id":"v1"}||{"netName":"VOUT","centerX":200,"centerY":200,"diameter":24,"holeDiameter":12}|',
+      // Via 2 sits inside the track's AABB at (380, 20), far away from the actual diagonal copper -> DANGLING!
+      '{"type":"VIA","ticket":4,"id":"v2"}||{"netName":"VOUT","centerX":380,"centerY":20,"diameter":24,"holeDiameter":12}|',
+    ];
+    fs.writeFileSync(epcbPath, epcbLines.join('\n') + '\n');
+
+    const geom = analyzeEpcb2Geometry(epcbPath);
+    assert.equal(geom.viaCount, 2);
+    assert.equal(geom.danglingViaCount, 1);
+    assert.equal(geom.danglingVias[0].x, 380);
+    assert.equal(geom.danglingVias[0].y, 20);
+
+    const auditRep = auditPowerDesign({
+      spec: { topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 2, fswKHz: 400 },
+      eprj3Path: eprjPath,
+    });
+    const pcb04 = auditRep.findings.find((f) => f.id === 'PCB-04');
+    assert.ok(pcb04, 'Main-flow auditPowerDesign must report PCB-04 for dangling vias on disk .epcb2');
+    assert.equal(pcb04.severity, 'WARNING');
+    assert.match(pcb04.measured, /悬空过孔=1/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 // =========================================================================
@@ -556,7 +694,7 @@ test('Manufacturing delivery segregation: isolates fab_upload/ from review_pack/
     });
     const fakeCheck = verifyExportedArtifact(fakeGerberZip, 'gerber');
     assert.equal(fakeCheck.valid, false, 'Project archive disguised as Gerber MUST be rejected');
-    assert.ok(fakeCheck.errors.some((e) => /EDA project files/i.test(e)));
+    assert.ok(fakeCheck.errors.some((e) => /EDA project source files/i.test(e)));
 
     // Contaminating fab_upload/ with a *-design.zip or .step MUST fail validateFabUploadDirectory
     fs.copyFileSync(fakeGerberZip, path.join(pkg.fabUploadDir, 'Demo-design.zip'));

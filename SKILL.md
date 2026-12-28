@@ -13,7 +13,7 @@ description: >-
 
 # PowerEDA-Skill：电源设计、仿真审查与增量改版 Agent Skill
 
-> `#嘉立创EDA AI生态热身赛` · 版本 `v0.10.0`  
+> `#嘉立创EDA AI生态热身赛` · 版本 `v0.10.1`  
 > **官方 EDA 接入协议来源**：基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，V4.1.70+，推荐 V4.1.120+；零第三方 `.eext` 插件与外部 MCP）。
 
 > **三级验证定位**：本 Skill 输出的 0 DRC / 0 格式错 / 离线仿真通过均属于 **设计验证**，不等同于 **样机验证**（实物打板焊接与满载温升实测）或 **生产验证**（安规认证、保护闭环与完整签核）。回复用户时须如实区分三者边界。
@@ -95,7 +95,7 @@ description: >-
 | `regulatedVout` | `rectifier` | ✅ | 后级 LDO 稳压输出（V），如 `5.0` 或 `3.3` | `5.0` |
 | `taMaxC` / `icAbsMaxV` / `thetaJA` | 全部 | 可选 | 最高环境温度（°C）/ 芯片耐压上限（V）/ 热阻（°C/W） | `50` / `28` / `52` |
 | `ic` / `mosfet` / `postLdoIc` | 全部 | 可选 | 自由选芯配置（支持字符串或 `{ supplierId, name, footprint, ratings, pinMap, hasBootstrap, hasEnable }`，严禁 `C99*`） | `{ "supplierId": "C14259", "name": "MP2359DJ-LF-Z", "pinMap": { "SW": "6" } }` |
-| `boardOutlineMil` | 全部 | 可选 | 自定义板框尺寸 `{ width, height }`（mil），触发自适应缩放与封装碰撞消解 | `{ "width": 3200, "height": 1800 }` |
+| `boardOutlineMil` / `maxBoardSizeMm` | 全部 | 可选 | 自定义板框 `{ width, height }`（mil）与用户尺寸硬上限（mm，如 `100` 或 `{ width: 100, height: 100 }`，自动扩板严禁突破上限） | `{ "width": 3200, "height": 1800 }` / `100` |
 | `terminalStyle` / `externalSense` | `halfbridge` | 可选 | 半桥端子类型（`"T44001"`）与外接电流采样变体（`true`） | `"T44001"` / `true` |
 
 ### 6 种拓扑最简模板

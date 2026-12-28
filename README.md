@@ -3,7 +3,7 @@
 > **参赛话题**：`#嘉立创EDA AI生态热身赛`  
 > **参赛赛道**：AI Agent 赛道（Agent Skill）  
 > **官方 EDA 接入协议**：直接基于嘉立创官方内置命令行客户端 [命令行客户端 | 嘉立创EDA专业版用户指南](https://prodocs.lceda.cn/cn/api/guide/cli.html)（`lceda-pro` / `easyeda-pro` CLI，遵循 `doctor` / `mode` / `open` / `session` / `invoke --code-file` / `doc` / `format validate` 协议，无需第三方 MCP）  
-> **实测验证环境**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js v18/v20/v22（零第三方 npm 依赖）· 版本 `v0.10.0`
+> **实测验证环境**：`JLCEDA Pro 4.1.128.eafc08c8`（半离线模式 `HALF_OFFLINE`）· Node.js v18/v20/v22（零第三方 npm 依赖）· 版本 `v0.10.1`
 
 面向电源硬件工程师的跨模型开源 **Agent Skill**，直连嘉立创 EDA 专业版官方内置 CLI（`lceda-pro`）与 `.eprj3` 文件夹工程（**零第三方 `.eext` 插件、零外部 MCP、零 npm 依赖**），支持 **2 层 / 4 层（`TOP / IN1_GND / IN2_PWR / BOT_GND`）电源板辅助设计**，覆盖 **Buck、四层防反接+UVLO+双路 Buck Pro、Boost、单相桥式整流、LDO、80V/30A 目标规格四层半桥驱动及 80V/5A 外接电流采样半桥变体**，打通 **「需求对齐 → 工程计算与自由选芯 → 离线 NGspice 功率级仿真 → 规范真连线原理图（含极性/短路预检）→ 自适应板框/封装碰撞消解与零锐角自定义 PCB 布线（禁用自动布线）→ 18+ 项 `.epcb2` 审查与 5 态安全门禁（联动仿真 SHA-256）→ `fab_upload/` 与 `review_pack/` 物理分仓交付 → ECO 增量改版与 `pipeline` 一键闭环」**。
 
