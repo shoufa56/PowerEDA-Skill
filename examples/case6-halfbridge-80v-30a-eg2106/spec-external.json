@@ -1,0 +1,20 @@
+{
+  "name": "PowerEDA-HB-KF135T-5A",
+  "topology": "halfbridge",
+  "layers": 4,
+  "copperOz": 2,
+  "vbusMin": 48,
+  "vbusNom": 80,
+  "vbusMax": 84,
+  "iout": 5,
+  "fswKHz": 25,
+  "vccDrive": 12,
+  "mosfetVdsMaxV": 150,
+  "mosfetRdsOnOhm": 0.0098,
+  "mosfetQgNc": 95,
+  "shuntCount": 0,
+  "deadTimeMinNs": 600,
+  "taMaxC": 50,
+  "terminalStyle": "T44001",
+  "externalSense": true
+}
