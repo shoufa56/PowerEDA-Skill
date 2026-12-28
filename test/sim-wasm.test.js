@@ -173,13 +173,25 @@ test('Real WASM sweep isolates the four half-bridge corners and records all requ
   }
 });
 
-test('A full-bandwidth Boost violation is a failed check even though the solver completed', t => {
-  const rep = runCircuitSimulation({ manifest: board(boost), outDir: workspace(t) });
-  const c = rep.corners[0];
-  assert.equal(c.executionStatus, 'EXECUTED', c.error);
-  assert.equal(rep.verdict, 'SIM_FAIL');
-  assert.ok(c.analysis.metrics.voutRippleMv > boost.vRippleMaxMv);
-  assert.ok(c.analysis.findings.some(f => f.id === 'SIM-RIP-01'));
+test('Calibrated Boost Schottky/switch model matches analytical ripple while true ripple violations still fail SIM-RIP-01', t => {
+  // 1. Calibrated nominal Boost (2x10uF / 5mOhm ESR, target <= 120mVpp) matches ~23-25mVpp analytical ripple (no 448mVpp TT=15n artifact)
+  const repPass = runCircuitSimulation({ manifest: board(boost), outDir: workspace(t) });
+  const cPass = repPass.corners[0];
+  assert.equal(cPass.executionStatus, 'EXECUTED', cPass.error);
+  assert.equal(repPass.verdict, 'SIM_PASS');
+  assert.ok(cPass.analysis.metrics.voutRippleMv > 15 && cPass.analysis.metrics.voutRippleMv < 60,
+    `Expected realistic ~25mVpp Boost ripple, got ${cPass.analysis.metrics.voutRippleMv}mVpp`);
+  assert.ok(cPass.analysis.metrics.voutRippleMv < boost.vRippleMaxMv);
+
+  // 2. Keeping strict 120mVpp gate: a genuinely degraded Boost (high-ESR output cap = 100mOhm) MUST still fail SIM-RIP-01!
+  const degraded = structuredClone(board(boost));
+  degraded.calc.outputCapacitor.estEsrOhm = 0.10;
+  const repFail = runCircuitSimulation({ manifest: degraded, outDir: workspace(t) });
+  const cFail = repFail.corners[0];
+  assert.equal(cFail.executionStatus, 'EXECUTED', cFail.error);
+  assert.equal(repFail.verdict, 'SIM_FAIL');
+  assert.ok(cFail.analysis.metrics.voutRippleMv > boost.vRippleMaxMv);
+  assert.ok(cFail.analysis.findings.some(f => f.id === 'SIM-RIP-01'));
 });
 
 test('CSV comparison supports branch names and detects a missing channel or incomplete time window', t => {
