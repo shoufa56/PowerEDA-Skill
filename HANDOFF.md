@@ -40,15 +40,17 @@
   - `safety-audit` 仍存在 **6 CRITICAL + 13 UNKNOWN**（缺板载熔断器与硬件过流切断、电解电容纹波与寿命证据、绝缘协调与散热边界参数），处于 `BLOCKED`。
 - 若需推动半桥进入样机/生产放行，须先在硬件架构上补齐熔断/过流保护、电解电容低 ESR 并联选型及完整 `--safety-profile` 叠层与散热器实测参数，严禁填假值绕过 `UNKNOWN`。
 
-### 3. 【仿真 P1】Boost 开环模型已校准（`v1.2`），待补桌面扩展 CSV 交叉复核
+### 3. 【仿真 P1】Boost 开环模型已校准（`v1.2`）并完成嘉立创桌面扩展实机交叉复核
 - 定位根因：原 `448.53 mVpp` 全带宽尖峰由两项模型失真叠加导致——① `DIODE_SS34` 对多数载流子肖特基二极管误填了 PN 结渡越时间 `TT=15n`；② `SW_PWR` 为 NGspice 两态电压控制开关（`swload.c` 仅在 `Ron`/`Roff` 间切换，负 `Vh` 并不产生平滑过渡），在 `0 nH` 理想零电感回路下阶跃开关对真实结电容 `CJO=180p` 形成非物理电容短路脉冲（仅修 `TT=0`、保留 `0 nH` 时仍为 `205.72 mVpp`）。
 - 校准方案（保留 `120 mVpp` 原验收标准、保留真实结电容 `CJO=180p` 与等效 `ESR=5 mΩ`，绝不通过置零 `CJO` 放水）：
   - `lib/sim/model-library.js`（`powereda-spice-models/v1.2`）：`DIODE_SS34` 按肖特基多数载流子器件物理修正 `TT=0`（保留 `IS=2.5e-5, RS=0.055, N=1.08, BV=40, CJO=180p, VJ=0.45, M=0.42`）；`SW_POWER_IDEAL` 明确标注为 NGspice 两态行为开关；
   - `lib/sim/netlist-generator.js`：恢复标准两态开关参数（默认 `Vh=0.2`，移除无平滑作用的 `Vh=-2.0`），在低边开关源极接地支路串联 **`L_SW_PKG = 2 nH`（SOT-23-6 封装/接地回路电感工程估算参数，非实测值）**，不阻断电感经二极管续流。电感灵敏度对照：`0 nH → 205.72 mVpp`、`1 nH → 29.99 mVpp`、`2 nH → 24.71 mVpp`、`4 nH → 21.85 mVpp`。
 - 校准后实测（内置 NGspice WASM，5 V → 12 V / 0.5 A，1.2 MHz，2 × 10 µF 有效 16.28 µF / 5 mΩ ESR）：
-  - 标称满载纹波由 `448.53 mVpp` 收敛至 **`24.71 mVpp`**（选件模式 `SIM_PASS`，与解析理论 `ΔV_C(15.4 mV) + ΔV_ESR(7.3 mV) ≈ 22.7 mVpp` 高度一致）；选件模式 4 角点扫频全带宽纹波 `21.93–25.35 mVpp`（规格模式 `21.87–25.30 mVpp`，其中 `min_full` 呈正常开环稳压偏低 `SIM_WARNING`）；
+  - 标称满载纹波由 `448.53 mVpp` 收敛至 **`24.71 mVpp`**（选件模式 `SIM_PASS`，与解析理论 `ΔV_C(15.4 mV) + ΔV_ESR(7.3 mV) ≈ 22.7 mVpp` 高度一致；规格模式 `DCR=80 mΩ` 为 `24.64 mVpp`）；选件模式 4 角点扫频全带宽纹波 `21.93–25.35 mVpp`（`min_full` 呈正常开环稳压偏低 `SIM_WARNING`）；
   - 负向失效边界验证：保持 `120 mVpp` 标准不变，高 ESR（`100 mΩ` → `417.57 mVpp`）与欠容输出电容（`1.5 µF` → `170.85 mVpp`）仍严格触发 `SIM_FAIL` / `SIM-RIP-01`；Buck 2A / 3A 选件模式仿真结果零回归（`3.91 / 5.77 mVpp`）。
-- 桌面扩展交叉验证状态：本机未安装嘉立创桌面 NGspice 扩展（`eext-simulation-with-ngspice`），尚未完成在桌面扩展中独立导入 `boost_nominal_lceda.cir`、导出单数据集 CSV 并运行 `simulate --compare-csv` 的双引擎交叉比对记录。
+- 嘉立创桌面扩展实机交叉复核（2026-12-28，JLCEDA Pro V4.1.128 + 官方 `NGspice 仿真 v1.11.2`）：
+  - 在桌面端扩展导入 `boost_nominal_lceda.cir` 独立求解并导出 CSV（`6,196` 采样点），与 PowerEDA 内置 NGspice 46 WASM 逐点比对完全一致（`maxDt = 0`、`maxDvout = 0`、`maxDsw = 0`：`Vout = 11.63247 V`、纹波 `24.64 mVpp`、`Vsw_peak = 12.0286 V`、由 `R_DCR` 换算电感峰值 `1.46285 A`）；
+  - 同时发现原 `lcedaDeck` 未写入 `.save <signals>` 导致桌面扩展默认只导出节点电压而缺失 `i(L1)`（`l1#branch`）使 `--compare-csv` 报 `LCEDA_CSV_MISSING_OR_DUPLICATE_SIGNAL`，已在 `lib/sim/netlist-generator.js` 的 `compileDeck` 中补齐 `.save ${signals.join(' ')}`。
 
 ### 4. 【赛事证据 P1】多模型厂商 v0.10.2 统一基准实测
 - [三组实测记录](benchmarks/model-compatibility.md)及[日志摘要](benchmarks/v0.10.2-runs.json)已整理。Google、DeepSeek、OpenAI 均通过 148 项单测、13 步离线与 34 步实机回归。DeepSeek 的 1214 后缀由测试者提供。本轮只保留上述三家，基线为 8b1194c。后续修复未重新进行三厂商测试。
