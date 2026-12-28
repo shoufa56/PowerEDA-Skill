@@ -83,16 +83,16 @@ function createStoredZip(outPath, files) {
 
 test('verifyExportedArtifact validates Gerber ZIP, UTF-16LE BOM/PnP CSV, XLSX, and 3D STEP', () => {
   withTempDir((dir) => {
-    // 1. Valid Gerber ZIP (parseable archive with GTL, GBL, GKO, DRL)
+    // 1. Valid Gerber ZIP (parseable archive with real non-empty drawable GTL, GBL, GKO, and drilled DRL)
     const gerberPath = path.join(dir, 'board_Gerber.zip');
     createStoredZip(gerberPath, {
-      'Gerber_TopLayer.GTL': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
-      'Gerber_BottomLayer.GBL': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
-      'Gerber_BoardOutlineLayer.GKO': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
-      'Drill_PTH_Through.DRL': 'M48\nMETRIC,TZ\n%\nM30\n',
+      'Gerber_TopLayer.GTL': '%FSLAX44Y44*%\n%MOMM*%\n%ADD10C,0.500*%\nD10*\nX50000Y100000D02*\nX200000Y100000D01*\nM02*\n',
+      'Gerber_BottomLayer.GBL': '%FSLAX44Y44*%\n%MOMM*%\n%ADD10C,0.500*%\nD10*\nX60000Y60000D02*\nX200000Y60000D01*\nM02*\n',
+      'Gerber_BoardOutlineLayer.GKO': '%FSLAX44Y44*%\n%MOMM*%\n%ADD10C,0.100*%\nD10*\nX0Y0D02*\nX500000Y0D01*\nX500000Y300000D01*\nX0Y300000D01*\nX0Y0D01*\nM02*\n',
+      'Drill_PTH_Through.DRL': 'M48\nMETRIC,TZ\nT1C0.300\n%\nT1\nX015000Y015000\nM30\n',
     });
     const gRes = verifyExportedArtifact(gerberPath, 'gerber');
-    assert.equal(gRes.valid, true);
+    assert.equal(gRes.valid, true, `Valid Gerber failed: ${gRes.errors.join('; ')}`);
     assert.equal(gRes.errors.length, 0);
 
     // Truncated ZIP header only (not a valid parseable archive) MUST fail

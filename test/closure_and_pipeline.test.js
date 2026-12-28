@@ -606,12 +606,77 @@ test('v0.10.1 regressions: external-sense bottomPours stay inside custom board, 
     const fourLayerZip = path.join(tmpDir, 'four_layer_Gerber.zip');
     createMinimalZip(fourLayerZip, {
       ...buildMinimalGerberFiles(),
-      'Gerber_InnerLayer1.G1': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
-      'Gerber_InnerLayer2.G2': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
+      'Gerber_InnerLayer1.G1': '%FSLAX44Y44*%\n%MOMM*%\n%ADD10C,0.500*%\nD10*\nX60000Y60000D02*\nX200000Y60000D01*\nM02*\n',
+      'Gerber_InnerLayer2.G2': '%FSLAX44Y44*%\n%MOMM*%\n%ADD10C,0.500*%\nD10*\nX60000Y80000D02*\nX200000Y80000D01*\nM02*\n',
     });
     assert.equal(verifyExportedArtifact(fourLayerZip, 'gerber', { expectedLayers: 4 }).valid, true);
 
-    // 5. Real .eprj3/.epcb2 main-flow dangling via detection -> surfaces as PCB-04 in auditPowerDesign
+    // 4b. v0.10.2 P0 regression: 0-byte blank Gerber files MUST fail content validation!
+    const blankZip = path.join(tmpDir, 'blank_Gerber.zip');
+    createMinimalZip(blankZip, {
+      'blank.GTL': '',
+      'blank.GBL': '',
+      'blank.G1': '',
+      'blank.G2': '',
+      'blank.GKO': '',
+      'blank.DRL': '',
+    });
+    const blankRes = verifyExportedArtifact(blankZip, 'gerber', { expectedLayers: 4 });
+    assert.equal(blankRes.valid, false, '0-byte blank Gerber archive MUST be rejected');
+    assert.ok(blankRes.errors.some((e) => /empty \(0 bytes\)/i.test(e)));
+
+    // 4c. Header-only Gerber files with 0 drawable primitives / 0 drill holes MUST fail!
+    const shellZip = path.join(tmpDir, 'shell_Gerber.zip');
+    createMinimalZip(shellZip, {
+      'shell.GTL': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
+      'shell.GBL': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
+      'shell.GKO': '%FSLAX44Y44*%\n%MOMM*%\nM02*\n',
+      'shell.DRL': 'M48\nMETRIC,TZ\n%\nM30\n',
+    });
+    const shellRes = verifyExportedArtifact(shellZip, 'gerber', { expectedLayers: 2 });
+    assert.equal(shellRes.valid, false, 'Header-only Gerber with 0 primitives/holes MUST be rejected');
+    assert.ok(shellRes.errors.some((e) => /0 drawable copper\/outline primitives/i.test(e)));
+    assert.ok(shellRes.errors.some((e) => /0 drill holes\/slots/i.test(e)));
+
+    // 4d. v0.10.2 P0 regression: auto-expand on external-sense half-bridge without explicit boardOutlineMil
+    //     MUST read actual default board (3860x3540mil) and NEVER shrink it to Buck's 2948x1474!
+    const rawExtSpec = JSON.parse(
+      fs.readFileSync(path.join(__dirname, '..', 'examples', 'case6-halfbridge-80v-30a-eg2106', 'spec-external.json'), 'utf8')
+    );
+    delete rawExtSpec.boardOutlineMil;
+    const remExt = buildAutoRemediationSpec({
+      spec: rawExtSpec,
+      auditReport: { findings: [{ id: 'PCB-02', severity: 'CRITICAL', title: '高压间距不足' }] },
+    });
+    assert.equal(remExt.changed, true);
+    const boardAct = remExt.actions.find((a) => a.rule === 'AUTO-BOARD-01');
+    assert.deepEqual(boardAct.before, { width: 3860, height: 3540 });
+    assert.ok(boardAct.after.width > 3860 && boardAct.after.height > 3540, `Board must EXPAND, got ${JSON.stringify(boardAct.after)}`);
+
+    const remExt100mm = buildAutoRemediationSpec({
+      spec: { ...rawExtSpec, maxBoardSizeMm: 100 },
+      auditReport: { findings: [{ id: 'PCB-02', severity: 'CRITICAL', title: '高压间距不足' }] },
+    });
+    const boardAct100 = remExt100mm.actions.find((a) => a.rule === 'AUTO-BOARD-01');
+    assert.ok(boardAct100.after.width > 3860 && boardAct100.after.width <= 3937);
+    assert.ok(boardAct100.after.height > 3540 && boardAct100.after.height <= 3937);
+
+    // 5. Real .eprj3/.epcb2 main-flow dangling & ambiguous via detection (0 / 0.15 / 0.5 / 1.5 mil gaps!)
+    //    Horizontal track y=0, width=20 (halfW=10), via dia=24 (r=12) -> exact contact at y=22.0
+    const gapCheck = detectDanglingVias(
+      [
+        { x: 100, y: 22.0, net: 'VOUT', outerDiaMil: 24 },  // gap = 0.0 mil -> CONNECTED
+        { x: 150, y: 22.15, net: 'VOUT', outerDiaMil: 24 }, // gap = 0.15 mil -> UNKNOWN
+        { x: 200, y: 22.5, net: 'VOUT', outerDiaMil: 24 },  // gap = 0.5 mil -> DANGLING (no 1mil tolerance escape!)
+        { x: 250, y: 23.5, net: 'VOUT', outerDiaMil: 24 },  // gap = 1.5 mil -> DANGLING
+      ],
+      [{ net: 'VOUT', x1: 0, y1: 0, x2: 400, y2: 0, widthMil: 20 }],
+      []
+    );
+    assert.equal(gapCheck.unknownCount, 1, '0.15mil boundary gap must be flagged UNKNOWN');
+    assert.equal(gapCheck.count, 2, '0.5mil and 1.5mil gaps must both be flagged DANGLING');
+    assert.deepEqual(gapCheck.dangling.map((v) => v.x), [200, 250]);
+
     const projDir = path.join(tmpDir, 'DanglingViaBoard');
     fs.mkdirSync(path.join(projDir, 'pcb'), { recursive: true });
     const eprjPath = path.join(projDir, 'DanglingViaBoard.eprj3');
@@ -619,28 +684,32 @@ test('v0.10.1 regressions: external-sense bottomPours stay inside custom board, 
     fs.writeFileSync(eprjPath, '{}');
     const epcbLines = [
       '{"type":"DOCHEAD","ticket":1,"id":"DOCHEAD"}||{"docType":"PCB","uuid":"p1"}|',
-      '{"type":"LINE","ticket":2,"id":"l1"}||{"layerId":1,"netName":"VOUT","startX":0,"startY":0,"endX":400,"endY":400,"lineWidth":20}|',
-      // Via 1 truly sits on the diagonal track at (200, 200) -> connected
-      '{"type":"VIA","ticket":3,"id":"v1"}||{"netName":"VOUT","centerX":200,"centerY":200,"diameter":24,"holeDiameter":12}|',
-      // Via 2 sits inside the track's AABB at (380, 20), far away from the actual diagonal copper -> DANGLING!
-      '{"type":"VIA","ticket":4,"id":"v2"}||{"netName":"VOUT","centerX":380,"centerY":20,"diameter":24,"holeDiameter":12}|',
+      '{"type":"LINE","ticket":2,"id":"l1"}||{"layerId":1,"netName":"VOUT","startX":0,"startY":0,"endX":400,"endY":0,"width":20}|',
+      // Via 1: 0 mil gap -> CONNECTED
+      '{"type":"VIA","ticket":3,"id":"v1"}||{"netName":"VOUT","centerX":100,"centerY":22,"viaDiameter":24,"holeDiameter":12}|',
+      // Via 2: 0.15 mil boundary gap -> UNKNOWN
+      '{"type":"VIA","ticket":4,"id":"v2"}||{"netName":"VOUT","centerX":150,"centerY":22.15,"viaDiameter":24,"holeDiameter":12}|',
+      // Via 3: 0.5 mil air gap -> DANGLING (previously missed by +1.0mil tolerance!)
+      '{"type":"VIA","ticket":5,"id":"v3"}||{"netName":"VOUT","centerX":200,"centerY":22.5,"viaDiameter":24,"holeDiameter":12}|',
+      // Via 4: 1.5 mil air gap -> DANGLING
+      '{"type":"VIA","ticket":6,"id":"v4"}||{"netName":"VOUT","centerX":250,"centerY":23.5,"viaDiameter":24,"holeDiameter":12}|',
     ];
     fs.writeFileSync(epcbPath, epcbLines.join('\n') + '\n');
 
     const geom = analyzeEpcb2Geometry(epcbPath);
-    assert.equal(geom.viaCount, 2);
-    assert.equal(geom.danglingViaCount, 1);
-    assert.equal(geom.danglingVias[0].x, 380);
-    assert.equal(geom.danglingVias[0].y, 20);
+    assert.equal(geom.viaCount, 4);
+    assert.equal(geom.ambiguousViaCount, 1, '0.15mil gap on .epcb2 must be classified UNKNOWN');
+    assert.equal(geom.danglingViaCount, 2, '0.5mil and 1.5mil gaps on .epcb2 must both be DANGLING');
 
     const auditRep = auditPowerDesign({
       spec: { topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 2, fswKHz: 400 },
       eprj3Path: eprjPath,
     });
     const pcb04 = auditRep.findings.find((f) => f.id === 'PCB-04');
-    assert.ok(pcb04, 'Main-flow auditPowerDesign must report PCB-04 for dangling vias on disk .epcb2');
+    assert.ok(pcb04, 'Main-flow auditPowerDesign must report PCB-04 for dangling/ambiguous vias on disk .epcb2');
     assert.equal(pcb04.severity, 'WARNING');
-    assert.match(pcb04.measured, /悬空过孔=1/);
+    assert.match(pcb04.measured, /悬空过孔=2/);
+    assert.match(pcb04.measured, /UNKNOWN\)=1/);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
