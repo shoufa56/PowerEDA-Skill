@@ -116,7 +116,7 @@ description: >-
 // 5) 4-Layer Dual-Rail Buck Pro (12V -> 5V/2.5A + P-MOS Reverse-Polarity + UVLO + 3.3V/0.3A Post-LDO)
 { "topology": "buck", "vinMin": 10.5, "vinNom": 12, "vinMax": 15, "vout": 5, "iout": 2.5, "fswKHz": 400, "vref": 0.596, "layers": 4, "reversePolarityMosfet": true, "uvloDivider": true, "powerLed": true, "postLdoVout": 3.3, "postLdoIout": 0.3 }
 
-// 6) 4-Layer 2oz Industrial Half-Bridge Driver (80V / 30A EG2106 + Dual 150V/100A MOSFETs)
+// 6) 4-Layer 2oz Target-Spec Half-Bridge Driver (80V / 30A EG2106 + Dual 150V/100A MOSFETs)
 { "topology": "halfbridge", "vbusMin": 48, "vbusNom": 80, "vbusMax": 84, "iout": 30, "fswKHz": 25, "vccDrive": 12, "layers": 4, "copperOz": 2, "taMaxC": 50 }
 ```
 
@@ -177,7 +177,7 @@ node bin/powereda.js route --manifest out/proj/<ProjectName>_manifest.json --liv
 # 审查刚生成的工程（自动解析真实落盘 .epcb2 铜皮、走线角度 PCB-03 与器件实体 BBox，并附带发板前人工复核清单；加 --format-validate 联动官方格式校验 FMT-02）
 node bin/powereda.js audit --manifest out/proj/<ProjectName>_manifest.json --format-validate --md out/proj/audit.md
 
-# 独立审查任意第三方 .eprj3 工程（自动直读 .esch2 + .epcb2 提取 BOM、C编号、封装、走线角度与铜皮！）
+# 独立审查已支持电源拓扑的 .eprj3 工程（自动直读 .esch2 + .epcb2 提取 BOM、C编号、封装、走线角度与铜皮！）
 node bin/powereda.js audit --eprj3 <path/to/any-power-board.eprj3> --spec <spec.json> --format-validate --md out/audit.md
 
 # 从本机嘉立创桌面端导出 2200px 真实原理图 PNG + PCB 真画布 PNG + 实体叠压统计
@@ -242,7 +242,7 @@ node bin/powereda.js revise \
 ### 9. 验证口径：离线门禁 vs 实机 EDA（不要混用）
 ```bash
 # 离线门禁（任意 Node.js ≥ 18 环境可跑，不调用 lceda-pro）
-npm test                       # 离线回归测试，含真实 NGspice WASM 求解
+npm test                       # 150 项离线回归测试，含真实 NGspice WASM 求解
 node scripts/run-all-cases.js  # 6 样例 calc 结构校验 + Case 4 隐患板 + HV 口径 + 半桥离线布线自检
 
 # 实机 EDA 全流程（需本机 lceda-pro；含 Case 5/6 的 export 制造导出与 --format-validate 门禁）
@@ -250,7 +250,7 @@ node scripts/run-all-cases.js --live
 ```
 - 离线层只输出确定性校验结果（末行标注 `OFFLINE ONLY`），**不得**把它当作实机 EDA / 制造导出结果；
 - 实机层必须在本机装有 `lceda-pro` 时执行，并留存 `out/` 报告摘要与 `docs/verification/v0.7.0-evidence.json`；
-- **多模型厂商验证**状态以 `benchmarks/model-compatibility.md` 为准（当前 `v0.10.0` 尚无厂商实测，不得宣称已验证）。
+- **多模型厂商验证**状态以 `benchmarks/model-compatibility.md` 为准（当前已记录 Google / DeepSeek / OpenAI 三家在 `v0.10.2` 基线 `8b1194c` 的完整复现结果；未实测的其他厂商不得宣称已验证）。
 
 ---
 

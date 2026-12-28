@@ -2,10 +2,35 @@
 
 All notable changes to **PowerEDA-Skill** are documented in this file.
 
-## [Unreleased]
+## [0.10.2] - 2026-12-28
 
-- `simulate` 默认离线运行嘉立创 NGspice 扩展同版本的 WASM 引擎，保留原生 NGspice 入口。新增交互波形页、CSV 对比、嘉立创可导入的纯网表和多工况报告。
-- 修正 Buck、Boost 的电感、DCR、有效电容、ESR 及 PWM 脉宽。支持按工程清单复核改版和半桥器件参数。自适应步长波形按时间积分，求解异常和数据缺失不予放行。
+### Fixed & Verified
+- **Boost NGspice Simulation Calibration (`powereda-spice-models/v1.2`) & JLCEDA Desktop Cross-Check**:
+  - Corrected `DIODE_SS34` Schottky transit time (`TT=15n` → `TT=0`, preserving real `CJO=180p` and `ESR=5 mΩ`) and added `L_SW_PKG = 2 nH` engineering estimate for SOT-23-6 source/GND loop inductance while keeping the original `120 mVpp` acceptance threshold and verifying negative high-ESR (`100 mΩ` → `417.57 mVpp`) failure detection.
+  - Emitted `.save <signals>` before `.tran` in `lcedaDeck` so JLCEDA Pro desktop NGspice extension CSV exports retain inductor branch current `i(L1)` (`l1#branch`); completed real JLCEDA Pro V4.1.128 + `NGspice 仿真 v1.11.2` CSV cross-check with `0` pointwise difference across all 6,196 samples.
+  - Aligned Buck (`2 × 22 µF`, `41.492 / 42.24 µF` effective) and Boost (`2 × 10 µF`, `16.28 µF` effective) output capacitor bank calculations with populated template parts and refreshed Buck ECO schematic annotations.
+- **Strict Gerber Content & PTH Drill Completeness (`lib/eda/exporter.js`)**:
+  - Rejected empty/0-byte and shell Gerber layers, required valid copper/outline drawing primitives and drill holes, and enforced deduplicated PTH drill count verification against `.epcb2` vias and PTH pads.
+- **Autopilot & Dangling-Via Precision (`lib/pipeline/autopilot.js`, `lib/audit/epcb-parser.js`)**:
+  - Read actual default board outline from live placer plan before expanding and enforced hard `maxBoardSizeMm` cap.
+  - Removed permissive 1 mil via-contact tolerance in `PCB-04`, separating confirmed dangling vias (`CRITICAL`) from marginal `0–0.2 mil` band (`UNKNOWN` / `WARNING`).
+- **Live EDA Reliability & 3-Vendor Compatibility (`benchmarks/model-compatibility.md`)**:
+  - Batched `getByLcscIds`, deduplicated `cidCache`, and added timeout guards in `verifyPartsLive`; passed full 34/34 live JLCEDA Pro regression and recorded Google / DeepSeek / OpenAI `v0.10.2` benchmark runs (`8b1194c`).
+
+## [0.10.1] - 2026-12-28
+
+### Fixed
+- Strict Gerber layer validation (requiring `GTL`/`GBL`, `G1`/`G2` on 4-layer boards, outline, drill, and rejecting source/design files masquerading as Gerber).
+- Unified `severity` / `status` audit finding contract in `autopilot.js`, scaled `bottomPours` alongside top/inner pours during adaptive board scaling with hard `maxBoardSizeMm` enforcement, wired repaired schematic blueprint into live generator, and connected exact-geometry `PCB-04` dangling-via detection.
+
+## [0.10.0] - 2026-12-27
+
+### Added
+- **Bundled NGspice 46 WASM Simulation (`lib/sim/`, `vendor/ngspice/`)**: Zero-dependency offline transient simulation matching JLCEDA's official NGspice 46 WASM build, with interactive HTML waveform viewer, CSV comparison (`--compare-csv`), corner sweep (`--sweep`), and formal release gate integration (`SIM-01` & `--require-sim` SHA-256 anti-tamper).
+- **Unified Closed-Loop Pipeline (`bin/powereda.js pipeline`, `lib/pipeline/autopilot.js`)**: End-to-end `Design → Simulate → Audit/Safety → Bounded Auto-Remediation → Re-Verify` workflow (offline & live modes).
+- **Adaptive Placement & Free IC Selection (`lib/pcb/placer.js`, `lib/parts/lcsc-selector.js`)**: Footprint envelope inference, custom `boardOutlineMil` scaling with collision resolution, free IC `ratings`/`pinMap` hydration, and schematic polarity/bus-short pre-checks.
+- **Segregated Manufacturing Delivery (`lib/eda/exporter.js`)**: Physical separation of `fab_upload/` (Gerber/BOM/PnP only) vs `review_pack/` (3D STEP, reports, sign-off) with `delivery_manifest.json`.
+- **ECO Gate Alignment (`evaluateEcoGate`) & 3-Tier Verification Framing**: Fail-closed ECO exit-code checks against actual audit/schematic/PCB verification fields; explicit separation of Design / Prototype / Production verification tiers across docs.
 
 ## [0.9.0] - 2026-12-26
 

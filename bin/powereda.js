@@ -54,8 +54,12 @@ Usage:
 
 async function main() {
   const { cmd, flags } = parseArgs(process.argv);
-  if (!cmd || cmd === 'help' || flags.help) {
+  if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h' || flags.help) {
     usage();
+    process.exit(0);
+  }
+  if (cmd === 'version' || cmd === '--version' || cmd === '-v') {
+    console.log(`PowerEDA-Skill v${pkg.version}`);
     process.exit(0);
   }
   if (cmd === 'detect') {

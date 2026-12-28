@@ -46,8 +46,8 @@ node scripts/run-all-cases.js
 ```
 
 验收标准：
-- `npm test` 全部单元测试 `PASS`（覆盖电源计算、立创选型、零锐角路由、原生 DRC、`.epcb2` 解析、ECO 增量改版与 17+ 项专项审查）；
-- `npm test` 包含 NGspice WASM 实际求解测试。`scripts/run-all-cases.js` 末尾应显示全部离线验证步骤通过。
+- `npm test` 全部 150 项单元测试 `PASS`（覆盖电源计算、立创选型、零锐角路由、原生 DRC、`.epcb2` 解析、ECO 增量改版、Gerber 完整性校验与 18+ 项专项审查）；
+- `npm test` 包含 NGspice 46 WASM 实际求解测试；`scripts/run-all-cases.js` 末尾应显示 `ALL 13 VERIFICATION STEPS PASSED`。
 
 ---
 
@@ -79,7 +79,7 @@ node bin/powereda.js detect
 3. **立刻可用的 3 条示范启动句**：
    - **从自然语言设计一块电源板**（自动做 ≤1 轮轻量规格对齐 + 出计算书 + 原理图 + 零锐角 PCB + 审查）：
      ```text
-     用 PowerEDA-Skill 帮我设计一块 24V 转 5V/2.5A 带防反接和 3.3V 辅助供电的四层工业电源板
+     用 PowerEDA-Skill 帮我设计一块 24V 转 5V/2.5A 带防反接和 3.3V 辅助供电的四层双路电源板
      ```
    - **独立审查你现有的 `.eprj3` 电源工程**：
      ```text

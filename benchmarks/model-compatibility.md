@@ -21,7 +21,7 @@
 - **统一通过判定标准**（v0.10.2）
   1. 全部自动化单元测试通过（`npm test`，覆盖计算、立创选型、自定义布线、`.esch2`/`.epcb2` 解析、ECO 规划、焊盘级间距与 18 项专项审查；**含半桥 HV 间距 20.5 / 22 / 23 mil 边界断言**）；
   2. **离线门禁**：`node scripts/run-all-cases.js` 全绿（6 个样例 calc 结构校验 + Case 4 隐患板 ≥ 6 `CRITICAL` + HV 口径一致性 + 半桥离线布线自检 `SW↔Q2.3 ≥ 23mil`）；
-  3. **案例 1（12V→5V/2A Buck + ECO 改版 3A）**：原理图 0 错 0 重叠 0 越界；TI EVM 6 区覆铜自定义布线 0 飞线 0 DRC 0 锐角 0 叠压；`audit --format-validate` 全 `PASS`（`FMT-01/02` 0 错误）；ECO 原位替换、改版后 0 `CRITICAL` 且 `FMT-01/02` 实机复验全绿（`PowerEDA-C1-202612230828_ECO`，`0 ERROR / 0 REF_DANGLING`）；
+  3. **案例 1（12V→5V/2A Buck + ECO 改版 3A）**：原理图 0 错 0 重叠 0 越界；6 区实心覆铜自定义布线 0 飞线 0 DRC 0 锐角 0 叠压；`audit --format-validate` 全 `PASS`（`FMT-01/02` 0 错误）；ECO 原位替换、改版后 0 `CRITICAL` 且 `FMT-01/02` 实机复验全绿（`PowerEDA-C1-202612230828_ECO`，`0 ERROR / 0 REF_DANGLING`）；
   4. **案例 2（5V→12V/0.5A Boost）**：0 飞线 0 DRC 0 锐角 0 叠压，`SW↔FB ≥ 50mil`，0 `CRITICAL`（`PASS_WITH_WARNINGS` 可接受，须逐项列明）；
   5. **案例 3（AC 7.5V→DC 5V 桥式整流 + LDO）**：AC/DC 物理禁铜隔离，0 飞线 0 DRC 0 锐角 0 叠压，全 `PASS`；
   6. **案例 4（隐患 Buck 板对照）**：精准拦截全部预设硬伤（`≥ 6` 项 `CRITICAL`，实测 9 `CRITICAL` + 3 `WARNING`）；
