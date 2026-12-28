@@ -29,7 +29,7 @@ function board(spec) {
 }
 
 test('Spec estimates use calculator values for L, effective C, ESR and DCR', () => {
-  for (const [spec, l, cout] of [[buck, 15, 17.7], [eco, 10, 17.7], [boost, 4.7, 24.4]]) {
+  for (const [spec, l, cout] of [[buck, 15, 41.492], [eco, 10, 42.24], [boost, 4.7, 16.28]]) {
     const calc = calculatePowerDesign(spec);
     const { operatingPoint: p, lcedaDeck } = generateSpiceDeck({ spec });
     assert.equal(p.parameterSource, 'CALC');
@@ -43,6 +43,33 @@ test('Spec estimates use calculator values for L, effective C, ESR and DCR', () 
   }
 });
 
+test('Buck C4/C5 match the calculator and both SPICE inputs before and after ECO', () => {
+  for (const spec of [buck, eco]) {
+    const m = board(spec);
+    const bank = m.calc.outputCapacitor;
+    const caps = m.parts.filter(p => ['C4', 'C5'].includes(p.ref));
+    assert.equal(bank.minimumCount, 1);
+    assert.equal(bank.count, 2);
+    assert.equal(caps.length, bank.count);
+    assert.equal(bank.totalNominalUF, 44);
+    for (const { ratings } of caps) {
+      assert.equal(ratings.capUF, bank.unitNominalUF);
+      assert.equal(ratings.voltageV, bank.ratedVoltageV);
+      assert.equal(ratings.pkg, bank.package);
+    }
+    const specParams = generateSpiceDeck({ spec }).operatingPoint;
+    const boardParams = generateSpiceDeck(m).operatingPoint;
+    for (const key of ['cOutUf', 'cOutNominalUf', 'esrOhm']) assert.equal(specParams[key], boardParams[key]);
+    assert.equal(boardParams.esrOhm, 0.004);
+  }
+});
+
+test('Buck refuses a two-position template if the required capacitance exceeds it', () => {
+  const calc = calculatePowerDesign({ ...buck, vRippleMaxMv: 1 });
+  assert.ok(calc.outputCapacitor.count > 2);
+  assert.throws(() => buildSchematicBlueprint(calc), /C4\/C5/);
+});
+
 test('Manifest mode applies the populated parts and rejects invalid ratings or ambiguous references', () => {
   const m = board(boost);
   const p = generateSpiceDeck(m).operatingPoint;
@@ -50,7 +77,11 @@ test('Manifest mode applies the populated parts and rejects invalid ratings or a
   assert.equal(p.cOutNominalUf, 20);
   assert.equal(p.cOutUf, 16.28);
   assert.equal(p.esrOhm, 0.005);
-  assert.equal(p.calculated.cOutUf, 24.4);
+  assert.equal(m.calc.outputCapacitor.count, 2);
+  assert.equal(p.calculated.cOutUf, p.cOutUf);
+  assert.equal(p.calculated.cOutNominalUf, p.cOutNominalUf);
+  assert.equal(p.calculated.esrOhm, p.esrOhm);
+  assert.throws(() => board({ ...boost, vRippleMaxMv: 1 }), /C3\/C4/);
   assert.throws(() => generateSpiceDeck({ ...m, parts: [...m.parts, m.parts.find(p => p.ref === 'C3')] }), /one C3/);
   const bad = structuredClone(m);
   delete bad.parts.find(p => p.ref === 'L1').ratings.inductanceUH;

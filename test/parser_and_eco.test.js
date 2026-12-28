@@ -11,6 +11,7 @@ const { pickCatalogResistor } = require('../lib/parts/lcsc-selector');
 const { buildSchematicBlueprint } = require('../lib/schematic/topologies');
 const { inferPartRatingsFromAttrs, extractProjectParts, analyzeEpcb2Geometry } = require('../lib/audit/epcb-parser');
 const { auditPowerDesign } = require('../lib/audit/auditor');
+const { buckAnnotationUpdates } = require('../lib/schematic/wire-router');
 const { computeEcoPlan } = require('../lib/revise/reviser');
 
 test('inferPartRatingsFromAttrs accurately parses arbitrary third-party LCSC capacitors, inductors, TVS, fuses, and resistors', () => {
@@ -100,6 +101,12 @@ test('computeEcoPlan locks unaffected parts for BOTH 2A->3A current ECO and 5V->
 
   // 1. Current ECO: 2A -> 3A swaps L1, C4, C5 and locks 12 parts
   const calc3A = calculatePowerDesign({ topology: 'buck', vinMin: 10.5, vinNom: 12, vinMax: 15, vout: 5, iout: 3, fswKHz: 400, vref: 0.596 });
+  const labels = buckAnnotationUpdates(calc2A, calc3A);
+  assert.equal(labels.length, 3);
+  assert.match(labels[0].to, /5V \/ 3A/);
+  assert.match(labels[1].to, /5V\/3A/);
+  assert.ok(labels[2].to.includes('Est. Ripple=' + calc3A.outputCapacitor.estRippleTotalMv + 'mV'));
+  assert.deepEqual(buckAnnotationUpdates(calc3A, calc3A), []);
   const eco3A = computeEcoPlan(baseParts, calc3A);
   assert.deepEqual(eco3A.ecoChanges.map((c) => c.ref).sort(), ['C4', 'C5', 'L1']);
   assert.equal(eco3A.lockedRefs.length, 12);

@@ -60,16 +60,16 @@
 - DeepSeek Harness 0.3.0.0 会话使用 deepseek-flash，宿主模型列表映射为 DeepSeek-V4.1-Flash。高档由测试者说明，1214 为测试者提供的后缀，宿主未单独显示该版本号。人工介入情况未注明。
 - Codex 会话记录为 gpt-6.3-astra，推理档位 medium，宿主版本未记录。CLI 探测超时后调整执行权限，用 --help 确认可用。
 
-### 三组共同结果与待复核项
+### 三组共同结果与修复记录
 
 - Buck 从 2 A 改为 3 A，改版前后及 0.5 A Boost 的 PCB 报告均为零飞线、零 DRC。隐患板均检出 9 项 CRITICAL、3 项 WARNING、2 项 PASS。半桥 PCB-02、FMT-02 均通过。
 - 离线 Buck 流水线均返回 PIPELINE_CONDITIONAL_HOLD，安全审查为 BLOCKED，16 项 UNKNOWN。命令执行成功不能作为生产放行依据。
-- Buck 改版前后，计算结果列出 1 颗输出电容，实际设计的 C4、C5 各为 22 µF。三组均复现，需核对计算数量与实际装配数量的含义。
+- Buck 改版前后，计算结果列出 1 颗输出电容，实际设计的 C4、C5 各为 22 µF。三组均复现。基线之后已将最低需求量与装配量分开，C4、C5 固定按 2 × 22 µF 计算。修复后的本地回归单独记录在 [交接文档](../HANDOFF.md)，不追溯修改三组原始记录。
 - 本轮验证覆盖统一命令的执行与结果复现，未单独评价模型自主设计能力。
 
-## 后续验证
+## 参赛范围
 
-Anthropic、阿里云、智谱 AI、Moonshot 尚未完成本轮验证。Google Gemini 在 2026-12-21 通过 Antigravity 执行的 v0.5.0 案例 1（含 ECO）至案例 4 仅作历史记录。
+本轮仅提交 Google、DeepSeek、OpenAI 三家记录。Google Gemini 在 2026-12-21 通过 Antigravity 执行的 v0.5.0 案例 1（含 ECO）至案例 4 仅作历史记录。
 
 ## 版本与状态对照
 
