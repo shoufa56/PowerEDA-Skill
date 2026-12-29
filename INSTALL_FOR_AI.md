@@ -41,15 +41,20 @@ node bin/powereda.js simulate --spec examples/case2-boost-5v-12v-0.5a/spec.json 
 - 打开 `out/sim/boost_judge/boost_nom_full.html`，检查波形是否生成。在 `simulation.json` 中确认四个工况均为 `EXECUTED`，逐项报告告警。该示例的规格模式预期为 `SIM_WARNING`，原因见[仿真说明](docs/simulation.md)。
 - 若命令失败，记录失败步骤、退出码与首条有效错误。不要用 `--allow-fail` 把失败包装成验收通过。
 
-## 4. 检测嘉立创桌面端
+## 4. 检测并连接嘉立创桌面端 CLI
 
-仅做离线仿真时可以跳过。要使用实机功能，推荐安装嘉立创 EDA 专业版 4.1.120 或更高版本。在仓库根目录运行以下命令。
+仅做离线计算与仿真时可以跳过。要使用实机原理图、布线和制造导出，推荐安装嘉立创 EDA 专业版 4.1.120 或更高版本（最低 4.1.70）。在仓库根目录运行以下命令：
 
 ```bash
-node bin/powereda.js detect
+node bin/powereda.js detect --connect
 ```
 
-记录可执行文件、版本和运行模式。若检测不到官方 CLI，保留离线环境并说明哪些功能暂时不可用。检测成功仅说明 CLI 可访问，实际生成、布线和制造导出需要单独验证。
+按返回的 `status` 处理：
+- `READY`：已安装且桥接连通，记录可执行文件、版本和运行模式即可开始实机操作。
+- `INSTALLED_NOT_CONNECTED`：客户端已安装但未连接；`--connect` 已尝试自动拉起，如仍失败请让用户手动打开嘉立创 EDA 专业版并登录，再重跑 `detect --connect`。
+- `NOT_INSTALLED` / `VERSION_TOO_OLD`：主机未安装官方 CLI 或版本过低。向用户展示返回中的官方下载页（`https://lceda.cn/page/download`），经用户确认后可运行 `node bin/powereda.js detect --open-download --allow-fail` 打开下载页（已装在自定义路径时可设置环境变量 `LCEDA_CLI`）。安装完成后重跑 `detect --connect` 验证连接；等待期间保留离线环境并说明哪些实机功能暂不可用。
+
+检测成功仅说明 CLI 可访问，实际生成、布线和制造导出仍需单独验证。
 
 ## 5. 交付验收结果
 

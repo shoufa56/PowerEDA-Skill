@@ -126,16 +126,28 @@ description: >-
 
 所有命令在仓库根目录执行（需 Node.js >= 18、已安装嘉立创 EDA 专业版 `lceda-pro` V4.1.70+，推荐 V4.1.120+；自动安装指引见 [`INSTALL_FOR_AI.md`](./INSTALL_FOR_AI.md)）：
 
-### 1. 环境探测与立创商城芯片/手册检索（Phase 0 与首步必跑）
+### 1. 主机嘉立创 CLI 检测/下载连接与芯片检索（Phase 0 与首步必跑）
 ```bash
-# 探测本机嘉立创 EDA CLI 环境
-node bin/powereda.js detect
+# 探测本机嘉立创 EDA CLI 环境；若已安装但桥接未启动，--connect 会自动唤起连接并复测
+node bin/powereda.js detect --connect
+
+# 若主机未安装（status=NOT_INSTALLED）或版本低于 4.1.70（VERSION_TOO_OLD），经用户确认后可一键打开官方下载页
+node bin/powereda.js detect --open-download --allow-fail
 
 # 检索用户指定芯片或按电压电流档位筛选正规候选（自动拦截 C99/无封装/作废，返回 C 编号、封装、基础/扩展库与立创 Datasheet 手册链接）
 node bin/powereda.js lookup --query TPS54302 --limit 5
 node bin/powereda.js lookup --query C311983
 ```
-确认 `detect` 输出包含 `executable`、`version` 与 `mode`；Phase 0 选片时用 `lookup` 拉取真实立创料号与说明手册链接核对参数后再进入计算。
+**前置连接判定规则（执行实机 `generate / route / export / revise` 前必须遵守）**：
+- `status === "READY"`：CLI 已安装且桥接已连通，直接进入后续实机流程；
+- `status === "INSTALLED_NOT_CONNECTED"`：先带 `--connect` 自动拉起桥接并确认转绿；若仍未连通，提示用户手动启动嘉立创 EDA 专业版并登录；
+- `status === "NOT_INSTALLED"` 或 `"VERSION_TOO_OLD"`：
+  1. 明确告知用户主机未检测到嘉立创 EDA 专业版 CLI（或版本低于 `4.1.70`），附上官方下载页 `https://lceda.cn/page/download`（海外版 `https://easyeda.com/page/download`）与 CLI 文档 `https://prodocs.lceda.cn/cn/api/guide/cli.html`；
+  2. 征得用户同意后可运行 `node bin/powereda.js detect --open-download --allow-fail` 打开官方下载页；若用户已装在自定义路径，引导设置环境变量 `LCEDA_CLI`；
+  3. 用户完成安装并登录后，重新执行 `node bin/powereda.js detect --connect` 验收连通后再开始画板；
+  4. **等待下载安装期间，仍可先执行离线 `calc`、`simulate`（内置 NGspice 46 WASM）与 `audit --fixture` / `safety-audit --fixture`，不阻塞前期设计评估。**
+
+Phase 0 选片时用 `lookup` 拉取真实立创料号与说明手册链接核对参数后再进入计算。
 
 ### 2. 电源工程计算书（无需启动 EDA）
 ```bash

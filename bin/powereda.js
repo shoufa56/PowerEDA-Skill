@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const pkg = require('../package.json');
 const { calculatePowerDesign, renderCalculationMarkdown, validatePowerSpec } = require('../lib/calc');
-const { EdaClient } = require('../lib/eda/client');
+const { EdaClient, probeHostEda } = require('../lib/eda/client');
 const { exportManufacturingFiles } = require('../lib/eda/exporter');
 const { lookupLcscParts } = require('../lib/parts/lcsc-selector');
 const { generatePowerSchematic } = require('../lib/schematic/builder');
@@ -36,7 +36,7 @@ function usage() {
   console.log(`PowerEDA-Skill CLI v${pkg.version}
 
 Usage:
-  node bin/powereda.js detect
+  node bin/powereda.js detect [--connect] [--open-download] [--allow-fail]
   node bin/powereda.js lookup   --query <part-or-C-id> [--limit <n>]
   node bin/powereda.js calc     --spec <spec.json> [--out <calc.json>] [--md <calc.md>]
   node bin/powereda.js generate --spec <spec.json> [--name <projectName>] [--out-dir <dir>] [--headless | --live-ui] [--allow-fail]
@@ -63,8 +63,15 @@ async function main() {
     process.exit(0);
   }
   if (cmd === 'detect') {
-    const client = new EdaClient();
-    console.log(JSON.stringify(client.detect(), null, 2));
+    const res = probeHostEda({
+      connect: Boolean(flags.connect),
+      openDownload: Boolean(flags['open-download']),
+    });
+    console.log(JSON.stringify(res, null, 2));
+    if ((res.status === 'NOT_INSTALLED' || res.status === 'VERSION_TOO_OLD') && !flags['allow-fail']) {
+      console.error(`EDA CLI CHECK (${res.status}): ${res.nextAction}`);
+      process.exit(2);
+    }
     return;
   }
   if (cmd === 'lookup') {
