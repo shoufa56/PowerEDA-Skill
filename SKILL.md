@@ -184,7 +184,13 @@ node bin/powereda.js route --manifest out/proj/<ProjectName>_manifest.json --liv
 ```
 核验返回 JSON：`failedConnections` 为 `[]`、`edaVerification.ratlinesTotal === 0`、`edaVerification.drcCount === 0`、`bodyClearanceVerification.collisionCount === 0`、`routingQuality.totalAcute === 0`。
 
-### 5. 18+ 项电源专项裕量 / 过压 / 散热 / EMI / 防锐角 / DFM 审查与桌面端真图复核
+### 5. 三层电源专项审查体系与桌面端真图复核
+
+PowerEDA 提供三层递进式审查（由浅入深，均遵循 Fail-Closed 原则，缺失关键参数严禁静默 PASS）：
+- **L1 基础工程与工艺审查（`audit --format-validate`，每次设计/改版默认必跑）**：18+ 项裕量、过压、UVLO/LDO、条件热估算、焊盘级间距（`PCB-02`）、零锐角（`PCB-03`）、实体 BBox 零叠压（`DFM-01`）与官方格式校验（`FMT-02`）；
+- **L2 打板前安全与安规放行审查（`safety-audit`，高压/大电流/发板前强烈建议）**：SAFE-01~14 绝缘爬电协调、单点故障 FMEA、多工况热矩阵、过孔载流、EMI 回流、Gerber 钻孔/缺层核验与首板测试计划（严格 5 态门禁 `PASS / WARNING / CRITICAL / UNKNOWN / N/A`，存在 `CRITICAL` 或 `UNKNOWN` 即输出 `BLOCKED` 并返回退出码 `2`）；
+- **L3 独立只读 PCB 布线拓扑评审（`routing-review`，四层板或手改 PCB 复查推荐）**：20 项加权电力电子布线检查（功率热环路、栅极驱动、Kelvin 采样、开关节点、5 类地平面完整度与 Gerber 特征配准）。
+
 ```bash
 # 审查刚生成的工程（自动解析真实落盘 .epcb2 铜皮、走线角度 PCB-03 与器件实体 BBox，并附带发板前人工复核清单；加 --format-validate 联动官方格式校验 FMT-02）
 node bin/powereda.js audit --manifest out/proj/<ProjectName>_manifest.json --format-validate --md out/proj/audit.md
@@ -229,10 +235,15 @@ node bin/powereda.js pipeline --spec <spec.json> --offline --out-dir out/pipelin
 node bin/powereda.js pipeline --spec <spec.json> --live --optimize --out-dir out/pipeline/demo_live
 ```
 
-### 7. 发板前交叉复核与人工终检（ERC/DRC 0 报错 ≠ 可直接打板）
-即使 `audit` 全部 `PASS` 且嘉立创原生 `0 飞线 / 0 DRC`，**不要直接宣称“100% 无需人工复核即可打板”**。最终交付给用户时必须完成以下闭环：
+### 7. 发板前交叉复核与完成后主动询问闭环（ERC/DRC 0 报错 ≠ 可直接打板）
+即使 `audit` 全部 `PASS` 且嘉立创原生 `0 飞线 / 0 DRC`，**不要直接宣称“100% 无需人工复核即可打板”**。最终交付给用户时必须完成以下三步闭环：
 1. **桌面端真图肉眼复核**：阅读 `desktop-capture.js` 导出的真实原理图与逐层 PCB PNG，交叉检查丝印极性、引脚方向、铜皮孤岛与接口朝向；
-2. **输出「发板前人工必核 6 项重点清单」**：直接呈现 `audit.md` 末尾按当前拓扑动态生成的 6 个必核位号与核对方法（含耐压极性、引脚 1 脚与封装、关键环路/死区/爬电距离、载流过孔与 3D 干涉），并优先标注任何未闭环的 `WARNING/CRITICAL`。
+2. **输出「发板前人工必核 6 项重点清单」**：直接呈现 `audit.md` 末尾按当前拓扑动态生成的 6 个必核位号与核对方法（含耐压极性、引脚 1 脚与封装、关键环路/死区/爬电距离、载流过孔与 3D 干涉），并优先标注任何未闭环的 `WARNING/CRITICAL/UNKNOWN`；
+3. **完成后主动询问用户是否需要下一步审查或交付动作（必做）**：每次完成设计、布线、审查或改版后，先简明汇报当前结论与未清零风险，再主动向用户询问是否需要以下任意一项（由用户拍板，不擅自替用户触发高耗时操作或发板导出）：
+   - **深度审查**：是否需要继续执行 **打板前安全与 FMEA 门禁审查（`safety-audit`）**、**20 项独立 PCB 布线拓扑评审（`routing-review`）** 或 **桌面端 2200px 真图与 BBox 叠压复核（`desktop-capture.js`）**？
+   - **仿真复核**：是否需要运行 **内置 NGspice 46 WASM 四工况仿真（`simulate --manifest --sweep`）**，输出交互式波形页核对纹波与电感峰值电流？
+   - **问题整改 / ECO 改版**：若存在 `CRITICAL / WARNING / BLOCKED` 项或参数微调需求，是否需要直接执行 **器件/保护/线宽整改** 或 **ECO 增量改版（`revise`，锁定未受影响器件）**？
+   - **分仓制造导出**：若设计验证已满足预期，是否需要一键导出 **`fab_upload/` + `review_pack/` 物理分仓制造资料**（Gerber / BOM / PnP / 3D STEP），或准备 **`export --release` 正式签核包**？
 
 ### 8. 需求变更增量改版（ECO）与改版前后量化复验
 ```bash
@@ -254,7 +265,7 @@ node bin/powereda.js revise \
 ### 9. 验证口径：离线门禁 vs 实机 EDA（不要混用）
 ```bash
 # 离线门禁（任意 Node.js ≥ 18 环境可跑，不调用 lceda-pro）
-npm test                       # 150 项离线回归测试，含真实 NGspice WASM 求解
+npm test                       # 154 项离线回归测试，含真实 NGspice WASM 求解与主机 EDA CLI 探测
 node scripts/run-all-cases.js  # 6 样例 calc 结构校验 + Case 4 隐患板 + HV 口径 + 半桥离线布线自检
 
 # 实机 EDA 全流程（需本机 lceda-pro；含 Case 5/6 的 export 制造导出与 --format-validate 门禁）
